@@ -195,11 +195,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
                         if (allTroops.Any())
                         {
                             float avgFatigue = allTroops.Average(t => t.fatigue);
-
-                            if (avgFatigue > 70f)
-                            {
-                                Debug.Log("⚠ WARNING: Army condition is poor - movement will be slower than normal!");
-                            }
                         }
                     }
                 }
@@ -228,44 +223,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             Debug.Log("Target cell is not walkable!");
         }
     }
-
-    // NEW: Public method to get current army movement state
-    public MovementState GetArmyMovementState()
-    {
-        if (!enableArmyMovementStates || ArmyManager.Instance == null)
-            return MovementState.Stationary;
-
-        Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
-        return playerArmy?.movementState ?? MovementState.Stationary;
-    }
-
-    // NEW: Public method to get army condition summary
-    public string GetArmyConditionSummary()
-    {
-        if (!enableArmyMovementStates || ArmyManager.Instance == null)
-            return "Army integration disabled";
-
-        Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
-        if (playerArmy == null)
-            return "No army found";
-
-        var allTroops = playerArmy.units.SelectMany(u => u.troops).Where(t => t.status == TroopStatus.Active);
-        if (!allTroops.Any())
-            return "No active troops";
-
-        float avgFatigue = allTroops.Average(t => t.fatigue);
-        float avgHunger = allTroops.Average(t => t.hunger);
-        float avgMorale = allTroops.Average(t => t.morale);
-
-        string condition = "Good";
-        if (avgFatigue > 70f || avgHunger > 60f || avgMorale < 30f)
-            condition = "Poor";
-        else if (avgFatigue > 40f || avgHunger > 30f || avgMorale < 50f)
-            condition = "Fair";
-
-        return $"Army Condition: {condition} (F:{avgFatigue:F0} H:{avgHunger:F0} M:{avgMorale:F0})";
-    }
-
     void MoveToNextCellInPath()
     {
         if (movementPath.Count > 0)
@@ -277,7 +234,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         {
             // Path completed
             ClearPathVisualization();
-            OnMovementPathCompleted(); // NEW: Set army to stationary
+            OnMovementPathCompleted();
             Debug.Log("Movement path completed!");
         }
     }
@@ -310,7 +267,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
     void StartMovementTo(HexCell targetCell)
     {
         if (GameTimeManager.Instance == null)
-        {
+        { 
             Debug.LogError("GameTimeManager not found!");
             return;
         }
@@ -328,11 +285,11 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         }
 
         // Calculate movement time based on target cell's movement cost and army condition
-        float baseMovementMinutes = CalculateAdjustedMovementTime(targetCell);
+        float movementMinutes = CalculateAdjustedMovementTime(targetCell);
 
         // Set up time tracking
         movementStartTime = GameTimeManager.Instance.CurrentGameTime;
-        movementEndTime = movementStartTime.AddMinutes(baseMovementMinutes);
+        movementEndTime = movementStartTime.AddMinutes(movementMinutes);
 
         // Set up visual movement
         movementStartPos = transform.position;
@@ -345,7 +302,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         isWaitingForMovementTime = true;
         isMoving = false;
 
-        Debug.Log($"Army marching to {targetCell.coordinates}. Duration: {baseMovementMinutes} minutes. Will arrive at {movementEndTime:HH:mm}");
+        Debug.Log($"Army marching to {targetCell.coordinates}. Duration: {movementMinutes} minutes. Will arrive at {movementEndTime:HH:mm}");
     }
 
     float CalculateAdjustedMovementTime(HexCell targetCell)
@@ -359,19 +316,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             {
                 // Adjust movement time based on army speed (fatigue, horses, etc.)
                 float armySpeed = playerArmy.GetAverageMovementSpeed();
-                baseTime = baseTime / armySpeed;
-
-                // Additional penalties for poor condition
-                var allTroops = playerArmy.units.SelectMany(u => u.troops).Where(t => t.status == TroopStatus.Active);
-                if (allTroops.Any())
-                {
-                    float avgFatigue = allTroops.Average(t => t.fatigue);
-                    // High fatigue slows movement
-                    if (avgFatigue > 70f)
-                        baseTime *= 1.5f;
-                    else if (avgFatigue > 40f)
-                        baseTime *= 1.2f;
-                }
+                baseTime = baseTime * armySpeed;
             }
         }
 
@@ -391,31 +336,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         }
     }
 
-    public void SetArmyToRest()
-    {
-        if (enableArmyMovementStates && ArmyManager.Instance != null)
-        {
-            Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
-            if (playerArmy != null)
-            {
-                playerArmy.SetMovementState(MovementState.Stationary);
-
-                // Cancel any ongoing movement
-                if (isMoving || isWaitingForMovementTime)
-                {
-                    isMoving = false;
-                    isWaitingForMovementTime = false;
-                    movementPath.Clear();
-                    ClearPathVisualization();
-                    Debug.Log("Movement cancelled - army is now resting");
-                }
-                else
-                {
-                    Debug.Log("Army is now resting");
-                }
-            }
-        }
-    }
     void UpdateVisualMovement()
     {
         visualMovementTimer += Time.deltaTime;
@@ -437,12 +357,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             UpdateFogOfWar();
 
             Debug.Log($"Arrived at {currentCell.coordinates}");
-
-            // Check if we need to continue the path
-            if (movementPath.Count > 0)
-            {
-                MoveToNextCellInPath();
-            }
+            MoveToNextCellInPath();
         }
         else
         {
@@ -468,6 +383,8 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
     }
 
     // ITimeDependent implementation
+    public void OnHourUpdate(DateTime newTime){}
+    public void OnDayUpdate(DateTime newTime){}
     public void OnTimeUpdate(DateTime newTime)
     {
         if (isWaitingForMovementTime && newTime >= movementEndTime)
@@ -481,17 +398,9 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         }
     }
 
-    public void OnPause()
-    {
-        // Could show a pause indicator or stop animations
-    }
+    public void OnPause(){}
+    public void OnResume(){}
 
-    public void OnResume()
-    {
-        // Resume any paused animations
-    }
-
-    // Pathfinding methods remain the same
     List<HexCell> FindPath(HexCell start, HexCell goal)
     {
         // A* pathfinding implementation
@@ -696,71 +605,5 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
                 troop.AddFatigue(totalFatigue);
             }
         }
-
-        // Chance for random events during movement
-        CheckForMovementEvents(destination);
     }
-
-    void CheckForMovementEvents(HexCell destination)
-    {
-        float eventChance = 0.05f; // 5% chance per move
-
-        if (UnityEngine.Random.value < eventChance)
-        {
-            TriggerRandomMovementEvent(destination);
-        }
-    }
-
-    void TriggerRandomMovementEvent(HexCell location)
-    {
-        string[] events = {
-        "Your army found fresh water springs - morale improved!",
-        "Scouts report enemy movement in the area.",
-        "Some troops are falling behind due to fatigue.",
-        "Local villagers offer to sell supplies.",
-        "Your horses found good grazing - they recover stamina."
-    };
-
-        string eventText = events[UnityEngine.Random.Range(0, events.Length)];
-        Debug.Log($"Movement Event: {eventText}");
-
-        // Apply event effects
-        Army playerArmy = ArmyManager.Instance?.GetPlayerArmy();
-        if (playerArmy != null)
-        {
-            ApplyEventEffects(eventText, playerArmy);
-        }
-    }
-
-    void ApplyEventEffects(string eventText, Army army)
-    {
-        if (eventText.Contains("water springs"))
-        {
-            // Boost morale
-            foreach (var unit in army.units)
-            {
-                foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active))
-                {
-                    troop.morale = Mathf.Min(troop.maxMorale, troop.morale + 10f);
-                }
-            }
-        }
-        else if (eventText.Contains("good grazing"))
-        {
-            // Reduce fatigue for mounted troops
-            foreach (var unit in army.units)
-            {
-                foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active && t.hasHorse))
-                {
-                    troop.fatigue = Mathf.Max(0, troop.fatigue - 15f);
-                }
-            }
-        }
-        // Add more event effects as needed
-    }
-
-    // Public methods for checking movement status
-    public bool IsMoving => isMoving || isWaitingForMovementTime;
-    public float GetRemainingMovementTime() => remainingMovementTime;
-    public DateTime GetEstimatedArrivalTime() => isWaitingForMovementTime ? movementEndTime : DateTime.MinValue;
 }

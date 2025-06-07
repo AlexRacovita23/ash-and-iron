@@ -2,6 +2,7 @@ using UnityEngine;
 using TMPro;
 using System.Linq;
 using ArmySystem;
+using System;
 
 public class EnemyArmyController : MonoBehaviour, ITimeDependent
 {
@@ -106,7 +107,14 @@ public class EnemyArmyController : MonoBehaviour, ITimeDependent
                 armySprite.color = Color.magenta; // Strong
         }
     }
+    public void OnHourUpdate(DateTime newTime)
+    {
 
+    }
+    public void OnDayUpdate(DateTime newTime)
+    {
+
+    }
     public void OnTimeUpdate(System.DateTime newTime)
     {
         // Simple AI: move occasionally
@@ -142,7 +150,7 @@ public class EnemyArmyController : MonoBehaviour, ITimeDependent
         var neighbors = currentCell.GetWalkableNeighbors();
         if (neighbors.Count > 0)
         {
-            HexCell newCell = neighbors[Random.Range(0, neighbors.Count)];
+            HexCell newCell = neighbors[UnityEngine.Random.Range(0, neighbors.Count)];
             MoveTo(newCell);
         }
     }

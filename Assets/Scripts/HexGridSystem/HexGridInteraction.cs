@@ -14,11 +14,6 @@ public class HexGridInteraction : MonoBehaviour
     public GameObject cellInfoPanel;
     public TextMeshProUGUI cellInfoText;
 
-    // Optional UI elements for editing cell properties
-    public Slider elevationSlider;
-    public Toggle walkableToggle;
-    public TMP_InputField resourceInput;
-
     void Start()
     {
         mainCamera = Camera.main;
@@ -28,16 +23,6 @@ public class HexGridInteraction : MonoBehaviour
 
         // Hide cell info panel initially
         if (cellInfoPanel) cellInfoPanel.SetActive(false);
-
-        // Hook up UI event listeners
-        if (elevationSlider)
-            elevationSlider.onValueChanged.AddListener(OnElevationChanged);
-
-        if (walkableToggle)
-            walkableToggle.onValueChanged.AddListener(OnWalkableChanged);
-
-        if (resourceInput)
-            resourceInput.onEndEdit.AddListener(OnResourceChanged);
     }
 
     private void ValidateUIComponents()
@@ -55,22 +40,6 @@ public class HexGridInteraction : MonoBehaviour
         if (cellInfoText == null)
         {
             Debug.LogWarning("Cell Info Text reference is missing on HexGridInteraction!");
-        }
-
-        // Log missing optional UI components as warnings
-        if (elevationSlider == null)
-        {
-            Debug.LogWarning("Elevation Slider reference is missing on HexGridInteraction!");
-        }
-
-        if (walkableToggle == null)
-        {
-            Debug.LogWarning("Walkable Toggle reference is missing on HexGridInteraction!");
-        }
-
-        if (resourceInput == null)
-        {
-            Debug.LogWarning("Resource Input reference is missing on HexGridInteraction!");
         }
     }
 
@@ -94,7 +63,17 @@ public class HexGridInteraction : MonoBehaviour
 
         if (cell != null)
         {
-            SelectCell(cell);
+            // Check if clicking on the same cell that's already selected
+            if (selectedCell == cell)
+            {
+                // Deselect the current cell
+                DeselectCell();
+            }
+            else
+            {
+                // Select the new cell
+                SelectCell(cell);
+            }
         }
     }
 
@@ -120,16 +99,6 @@ public class HexGridInteraction : MonoBehaviour
 
             // Ensure the panel is actually visible in the hierarchy
             Debug.Log("Cell info panel active state: " + cellInfoPanel.activeSelf);
-
-            // If using Canvas Group, check alpha
-            CanvasGroup cg = cellInfoPanel.GetComponent<CanvasGroup>();
-            if (cg != null)
-            {
-                Debug.Log("Panel CanvasGroup alpha: " + cg.alpha + ", interactable: " + cg.interactable);
-                cg.alpha = 1;
-                cg.interactable = true;
-                cg.blocksRaycasts = true;
-            }
         }
         else
         {
@@ -138,9 +107,23 @@ public class HexGridInteraction : MonoBehaviour
 
         // Log for debugging
         Debug.Log($"Selected cell: {cell.coordinates}, Type: {cell.tilemapType}, Walkable: {cell.isWalkable}");
+    }
+    void DeselectCell()
+    {
+        // Deselect current cell if any
+        if (selectedCell != null)
+        {
+            selectedCell.HighlightCell(false);
+            selectedCell = null;
+        }
 
-        // Force update the UI again after a short delay (sometimes helps with UI refresh issues)
-        Invoke("UpdateCellInfoUI", 0.05f);
+        // Hide cell info panel
+        if (cellInfoPanel)
+        {
+            cellInfoPanel.SetActive(false);
+        }
+
+        Debug.Log("Cell deselected - info panel hidden");
     }
 
     void UpdateCellInfoUI()
@@ -179,57 +162,12 @@ public class HexGridInteraction : MonoBehaviour
             Debug.LogWarning("Cannot update cell info text - reference is null");
         }
 
-        // Update UI controls without triggering their events
-        if (elevationSlider)
-        {
-            elevationSlider.SetValueWithoutNotify(selectedCell.elevation);
-        }
-
-        if (walkableToggle)
-        {
-            walkableToggle.SetIsOnWithoutNotify(selectedCell.isWalkable);
-        }
-
-        if (resourceInput)
-        {
-            resourceInput.SetTextWithoutNotify(selectedCell.resourceAmount.ToString());
-        }
-
         // Force UI refresh
         if (cellInfoPanel)
         {
             LayoutRebuilder.ForceRebuildLayoutImmediate(cellInfoPanel.GetComponent<RectTransform>());
         }
     }
-
-    // UI Event Handlers
-    void OnElevationChanged(float value)
-    {
-        if (selectedCell != null)
-        {
-            selectedCell.elevation = Mathf.RoundToInt(value);
-            UpdateCellInfoUI();
-        }
-    }
-
-    void OnWalkableChanged(bool value)
-    {
-        if (selectedCell != null)
-        {
-            selectedCell.isWalkable = value;
-            UpdateCellInfoUI();
-        }
-    }
-
-    void OnResourceChanged(string value)
-    {
-        if (selectedCell != null && int.TryParse(value, out int resources))
-        {
-            selectedCell.resourceAmount = resources;
-            UpdateCellInfoUI();
-        }
-    }
-
     // Template for UI function to change type
     public void SetCellTypeGrass()
     {

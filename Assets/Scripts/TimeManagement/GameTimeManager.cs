@@ -180,7 +180,6 @@ public class GameTimeManager : MonoBehaviour
             Pause();
     }
 
-    // New speed control methods
     public void SetSpeedLevel(int speedLevel)
     {
         int newLevel = Mathf.Clamp(speedLevel, 1, 4);
@@ -200,13 +199,6 @@ public class GameTimeManager : MonoBehaviour
     public void PreviousSpeed()
     {
         SetSpeedLevel(currentSpeedLevel - 1);
-    }
-
-    // Legacy methods for backward compatibility
-    [System.Obsolete("Use SetSpeedLevel(int) instead")]
-    public void SetSpeed(bool fast)
-    {
-        SetSpeedLevel(fast ? 2 : 1);
     }
 
     public void ToggleSpeed()

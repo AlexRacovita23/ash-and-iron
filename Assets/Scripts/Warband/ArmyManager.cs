@@ -185,47 +185,6 @@ public class ArmyManager : MonoBehaviour
     public void OnPlayerMoved(HexCell newCell)
     {
         UpdatePlayerArmyLocation(newCell);
-
-        // Check for encounters with enemy armies
-        CheckForArmyEncounters(newCell);
-    }
-
-    void CheckForArmyEncounters(HexCell playerCell)
-    {
-        foreach (var enemyController in enemyArmies.ToList())
-        {
-            if (enemyController.army.currentLocation == playerCell)
-            {
-                // Trigger battle encounter
-                TriggerBattleEncounter(enemyController);
-                break; // Only one battle at a time
-            }
-        }
-    }
-
-    void TriggerBattleEncounter(EnemyArmyController enemyController)
-    {
-        Debug.Log($"Battle encounter! Player army vs {enemyController.army.armyName}");
-
-        // Here you would integrate with your battle system
-        // For now, just log the encounter
-        float playerStrength = CalculateArmyStrength(playerArmy);
-        float enemyStrength = CalculateArmyStrength(enemyController.army);
-
-        Debug.Log($"Player strength: {playerStrength:F0}, Enemy strength: {enemyStrength:F0}");
-
-        // Placeholder battle resolution
-        bool playerWins = playerStrength > enemyStrength;
-        if (playerWins)
-        {
-            Debug.Log("Player wins the battle!");
-            RemoveEnemyArmy(enemyController);
-        }
-        else
-        {
-            Debug.Log("Enemy wins the battle!");
-            // Handle player defeat
-        }
     }
 }
 

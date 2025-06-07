@@ -316,14 +316,11 @@ public class SupplyManagementUI : MonoBehaviour
 
             string overview = $"<b>{playerArmy.armyName}</b>\n\n";
             overview += $"Total Troops: {playerArmy.GetTotalTroopCount()}\n";
-            overview += $"Horses: {playerArmy.horsesInUse}/{playerArmy.totalHorses}\n\n";
             overview += $"<b>Army Condition:</b>\n";
             overview += $"Avg Health: {avgHealth:F0}/100\n";
             overview += $"Avg Morale: {avgMorale:F0}/100\n";
             overview += $"Avg Hunger: {avgHunger:F0}/100\n";
             overview += $"Wounded: {woundedCount}\n\n";
-            overview += $"Combat Modifier: {playerArmy.GetCombatEffectivenessModifier():P0}";
-
             armyOverviewText.text = overview;
         }
     }

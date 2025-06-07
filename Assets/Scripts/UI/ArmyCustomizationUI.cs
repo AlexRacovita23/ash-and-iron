@@ -75,7 +75,6 @@ public class ArmyCustomizationUI : MonoBehaviour
         status += $"<b>Army Strength:</b> {strength:F0}\n";
 
         status += $"<b>Movement Speed:</b> {army.GetAverageMovementSpeed():F2}\n";
-        status += $"<b>Horses:</b> {army.horsesInUse}/{army.totalHorses}\n\n";
 
         // Unit breakdown
         status += "<b>Unit Composition:</b>\n";

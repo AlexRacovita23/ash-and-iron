@@ -5,7 +5,6 @@ using System.Linq;
 
 namespace ArmySystem
 {
-    // NEW: Add these enums for the new food system
     public enum SupplyLevel
     {
         Starving = 0,    // 0.6x food requirement
@@ -31,24 +30,20 @@ namespace ArmySystem
         public List<Unit> units = new List<Unit>();
 
         // Horse management
-        public int totalHorses = 0;
-        public int horsesInUse = 0;
-        public int availableHorses => totalHorses - horsesInUse;
+        public int excessHorses = 0;
 
         // Army-wide modifiers
-        public float armyMedicModifier = 1f;
-        public float armyCampQuality = 1f;
-        public float armySupplyStatus = 1f; // 0 = starving, 0.5 = low, 1 = normal, 1.5 = well-supplied
+        public float armyMedicModifier = 1f; // 0 = no medics, 0.8 = poor medics, 1 = average medics, 1.2 = good medics
+        public float armyCampQuality = 1f; // 0.8 = poor camp, 1 = average camp, 1.2 = good camp
+        public float fatigueChange = 5f; // 5/100 fatigue per hour
 
-        // NEW: Food System
         public float totalFood = 1000f; // Army's food pool
-        public SupplyLevel currentSupplyLevel = SupplyLevel.Normal;
+        public SupplyLevel currentSupplyLevel = SupplyLevel.Normal; //Used for food consumption, combat effectiveness, morale and health regen
         public SupplyLevel pendingSupplyLevel = SupplyLevel.Normal;
         public DateTime supplyChangeDate;
         public bool isSupplyChangeInProgress = false;
         public int daysUntilSupplyChange = 0;
 
-        // NEW: Movement and Fatigue
         public MovementState movementState = MovementState.Stationary;
 
         // Battle history for morale calculations
@@ -58,13 +53,14 @@ namespace ArmySystem
         private Queue<BattleResult> battleHistory = new Queue<BattleResult>();
         private const int BATTLE_HISTORY_DAYS = 30;
 
+        // LOOKS FINE, NEED TO TEST
         public void Initialize(string name, HexCell startingLocation, int startingHorses = 0, float startingFood = 1000f)
         {
             armyName = name;
             currentLocation = startingLocation;
             armyID = UnityEngine.Random.Range(1000, 9999);
-            totalHorses = startingHorses;
-            totalFood = startingFood; // NEW: Set starting food
+            excessHorses = startingHorses;
+            totalFood = startingFood;
 
             if (GameTimeManager.Instance != null)
             {
@@ -72,7 +68,7 @@ namespace ArmySystem
             }
         }
 
-        // NEW: Supply Management Methods
+        // LOOKS FINE, NEED TO TEST
         public bool TryChangeSupplyLevel(SupplyLevel newLevel)
         {
             if (isSupplyChangeInProgress)
@@ -100,6 +96,7 @@ namespace ArmySystem
             return true;
         }
 
+        // LOOKS FINE, NEED TO TEST
         private void ProcessSupplyChange()
         {
             if (isSupplyChangeInProgress && daysUntilSupplyChange <= 0)
@@ -121,6 +118,7 @@ namespace ArmySystem
             }
         }
 
+        // LOOKS FINE, NEED TO TEST
         public float GetSupplyMultiplier()
         {
             switch (currentSupplyLevel)
@@ -133,19 +131,7 @@ namespace ArmySystem
             }
         }
 
-        public float GetCombatEffectivenessModifier()
-        {
-            switch (currentSupplyLevel)
-            {
-                case SupplyLevel.Starving: return 0.7f;    // 30% reduction
-                case SupplyLevel.Low: return 0.85f;        // 15% reduction
-                case SupplyLevel.Normal: return 1.0f;      // No change
-                case SupplyLevel.WellSupplied: return 1.15f; // 15% bonus
-                default: return 1.0f;
-            }
-        }
-
-        // NEW: Daily Food Distribution
+        // LOOKS FINE, NEED TO TEST
         private void DistributeFood()
         {
             float supplyMultiplier = GetSupplyMultiplier();
@@ -199,7 +185,7 @@ namespace ArmySystem
                     {
                         // Partial rations
                         troop.lastFoodReceived = remainingFood;
-                        float hungerReduction = (remainingFood / neededFood) * 15f;
+                        float hungerReduction = (remainingFood / neededFood) * 20f;
                         troop.hunger = Mathf.Max(0, troop.hunger - hungerReduction);
                         remainingFood = 0;
                     }
@@ -207,10 +193,9 @@ namespace ArmySystem
                     {
                         // No food left
                         troop.lastFoodReceived = 0;
-                        troop.hunger += 15f; // Increase hunger significantly
+                        troop.hunger = Mathf.Min(100, troop.hunger + 20f); // Increase hunger significantly
                     }
                 }
-
                 Debug.Log($"Army {armyName}: Insufficient food! Some troops are going hungry.");
             }
         }
@@ -233,7 +218,7 @@ namespace ArmySystem
             }
         }
 
-        // NEW: Fatigue Management
+        // LOOKS FINE, NEED TO TEST
         public void SetMovementState(MovementState newState)
         {
             if (movementState != newState)
@@ -243,11 +228,10 @@ namespace ArmySystem
             }
         }
 
+        // LOOKS FINE, NEED TO TEST
         private void ProcessHourlyFatigueUpdate()
         {
             if (GameTimeManager.Instance == null) return;
-
-                float fatigueChange = 5f; // 5/100 fatigue per hour
                 foreach (var unit in units)
                 {
                     foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active))
@@ -264,9 +248,20 @@ namespace ArmySystem
                         }
                     }
                 }
-                Debug.Log($"Army {armyName}: Hourly fatigue update. State: {movementState}");
+        }
+        private void ProcessHourlyMoraleUpdate()
+        {
+            if (GameTimeManager.Instance == null) return;
+            foreach (var unit in units)
+            {
+                foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active))
+                {
+                    troop.UpdateMorale(this);
+                }
+            }
         }
 
+        // LOOKS FINE, NEED TO TEST
         public void AddUnit(TroopType type, int count)
         {
             Unit unit = new Unit();
@@ -277,54 +272,38 @@ namespace ArmySystem
             RedistributeHorses();
         }
 
-        public void AddFood(float amount) // NEW: Add food method
+        // LOOKS FINE, NEED TO TEST
+        public void AddFood(float amount)
         {
             totalFood += amount;
-            Debug.Log($"Added {amount} food to army {armyName}. Total food: {totalFood:F1}");
         }
 
+        // LOOKS FINE, NEED TO TEST
         public void AddHorses(int horseCount)
         {
-            totalHorses += horseCount;
+            excessHorses += horseCount;
             RedistributeHorses();
         }
 
+        // LOOKS FINE, NEED TO TEST
         public void RemoveHorses(int horseCount)
         {
-            totalHorses = Mathf.Max(0, totalHorses - horseCount);
+            excessHorses = Mathf.Max(0, excessHorses - horseCount);
             RedistributeHorses();
         }
 
+        // LOOKS FINE, NEED TO TEST
         public void RedistributeHorses()
         {
             // First, clear all current horse allocations
-            foreach (var unit in units)
-            {
-                foreach (var troop in unit.troops)
-                {
-                    troop.hasHorse = false;
-                    troop.RecalculateStats();
-                }
-            }
-            horsesInUse = 0;
+            units.SelectMany(unit => unit.troops)
+                .Where(troop => troop.requiredHorses == 0)
+                .ToList()
+                .ForEach(troop => troop.hasHorse = false);
 
-            // Get all troops that need horses, sorted by priority
-            var troopsNeedingHorses = GetTroopsNeedingHorses();
-            var availableHorsesToDistribute = totalHorses;
+            var availableHorsesToDistribute = excessHorses;
 
-            // Phase 1: Allocate horses to troops that require them (cavalry, knights, etc.)
-            foreach (var troop in troopsNeedingHorses.Where(t => t.requiredHorses > 0))
-            {
-                if (availableHorsesToDistribute >= troop.requiredHorses)
-                {
-                    troop.hasHorse = true;
-                    availableHorsesToDistribute -= troop.requiredHorses;
-                    horsesInUse += troop.requiredHorses;
-                    troop.RecalculateStats();
-                }
-            }
-
-            // Phase 2: Allocate excess horses to slowest troops without horses
+            // Allocate excess horses to slowest troops without horses
             var troopsWithoutHorses = units.SelectMany(u => u.troops)
                 .Where(t => t.status == TroopStatus.Active && !t.hasHorse && t.requiredHorses == 0)
                 .OrderBy(t => t.GetBaseMovementSpeed())
@@ -336,41 +315,30 @@ namespace ArmySystem
                 {
                     troop.hasHorse = true;
                     availableHorsesToDistribute--;
-                    horsesInUse++;
-                    troop.RecalculateStats();
                 }
             }
-
-            Debug.Log($"Army {armyName}: {horsesInUse}/{totalHorses} horses allocated. {availableHorses} horses available.");
         }
 
-        private List<Troop> GetTroopsNeedingHorses()
-        {
-            // Priority order: Knights > Men-at-Arms > Light Cavalry > Others
-            var allTroops = units.SelectMany(u => u.troops).Where(t => t.status == TroopStatus.Active).ToList();
+        // LOOKS FINE, CAN KEEP IF I WANT HORSES TO BE RECEIVED DIFFERENTLY
+        //private int GetHorsePriority(TroopType type)
+        //{
+        //    switch (type)
+        //    {
+        //        case TroopType.Knights: return 100;
+        //        case TroopType.MenAtArms: return 90;
+        //        case TroopType.LightCavalry: return 80;
+        //        case TroopType.Siege: return 70; // Need horses for equipment transport
+        //        default: return 0;
+        //    }
+        //}
 
-            return allTroops.OrderByDescending(t => GetHorsePriority(t.troopType))
-                           .ThenByDescending(t => t.rank)
-                           .ToList();
-        }
-
-        private int GetHorsePriority(TroopType type)
-        {
-            switch (type)
-            {
-                case TroopType.Knights: return 100;
-                case TroopType.MenAtArms: return 90;
-                case TroopType.LightCavalry: return 80;
-                case TroopType.Siege: return 70; // Need horses for equipment transport
-                default: return 0;
-            }
-        }
-
+        // LOOKS FINE
         public int GetTotalTroopCount()
         {
             return units.Sum(u => u.GetAliveCount());
         }
 
+        // LOOKS FINE
         public float GetAverageMovementSpeed()
         {
             if (units.Count == 0) return 1f;
@@ -388,7 +356,8 @@ namespace ArmySystem
             return totalWeight > 0 ? weightedSpeed / totalWeight : 1f;
         }
 
-        public void OnTimeUpdate(DateTime newTime)
+        // LOOKS FINE
+        public void OnTimeUpdate(DateTime newTime) //Every 15 minutes
         {
             // Clean up empty units
             units.RemoveAll(u => u.GetAliveCount() == 0);
@@ -396,13 +365,20 @@ namespace ArmySystem
             // Redistribute horses if troops died/deserted
             RedistributeHorses();
         }
+        // LOOKS FINE
         public void OnHourUpdate(DateTime newTime)
         {
             // Process hourly fatigue updates
             ProcessHourlyFatigueUpdate();
+            ProcessHourlyMoraleUpdate();
         }
+
+        // LOOKS FINE, NEED TO TEST
         public void OnDayUpdate(DateTime newTime)
         {
+            // Daily food distribution
+            DistributeFood();
+
             // Process daily updates for all troops
             if (isSupplyChangeInProgress)
             {
@@ -419,22 +395,21 @@ namespace ArmySystem
                 unit.ProcessDailyUpdate(this);
             }
 
-            // Daily food distribution
-            DistributeFood();
-
             Debug.Log($"Army {armyName}: Daily update processed at {newTime:yyyy-MM-dd}");
         }
 
         public void OnPause() { }
         public void OnResume() { }
 
-        public void RecordBattleResult(bool victory, float casualties)
+        // LOOKS FINE
+        public void RecordBattleResult(bool victory, int friendlyCasualties, int enemyCasualties)
         {
             var result = new BattleResult
             {
                 victory = victory,
                 date = GameTimeManager.Instance.CurrentGameTime,
-                casualtyRate = casualties
+                friendlyCasualties = friendlyCasualties,
+                enemyCasualties = enemyCasualties,
             };
 
             battleHistory.Enqueue(result);
@@ -451,35 +426,12 @@ namespace ArmySystem
             recentLosses = battleHistory.Count(b => !b.victory);
         }
 
-        public string GetHorseStatusReport()
-        {
-            var troopsWithHorses = units.SelectMany(u => u.troops).Count(t => t.hasHorse && t.status == TroopStatus.Active);
-            var troopsNeedingHorses = units.SelectMany(u => u.troops).Count(t => t.requiredHorses > 0 && !t.hasHorse && t.status == TroopStatus.Active);
-
-            return $"Horses: {horsesInUse}/{totalHorses} in use. {troopsWithHorses} mounted troops. {troopsNeedingHorses} troops lacking required horses.";
-        }
-
-        // NEW: Supply status report
-        public string GetSupplyStatusReport()
-        {
-            string report = $"Supply Level: {currentSupplyLevel}";
-
-            if (isSupplyChangeInProgress)
-            {
-                report += $" -> {pendingSupplyLevel} (in {daysUntilSupplyChange} days)";
-            }
-
-            report += $"\nFood: {totalFood:F1} units";
-            report += $"\nMovement State: {movementState}";
-
-            return report;
-        }
-
         private struct BattleResult
         {
             public bool victory;
             public DateTime date;
-            public float casualtyRate;
+            public int friendlyCasualties;
+            public int enemyCasualties;
         }
     }
 
@@ -488,25 +440,23 @@ namespace ArmySystem
     {
         public string unitName;
         public TroopType troopType;
-        [System.NonSerialized] // Fix circular reference
+        [System.NonSerialized]
         public List<Troop> troops = new List<Troop>();
-        [System.NonSerialized] // NEW: Reference to parent army
+        [System.NonSerialized]
         public Army parentArmy;
 
         // Unit-specific properties
-        public float unitCohesion = 1f; // How well the unit fights together
+        public float unitCohesion = 0.8f; // How well the unit fights together
         public bool hasVeteranLeader = false;
 
-        // Formation stats
-        private float baseMovementSpeed;
+        private float baseMovementSpeed = 1;
 
+        //LOOKS FINE FOR NOW, I WANT MIXED UNITS LATER ON
         public void Initialize(TroopType type, int count, Army parentArmy)
         {
-            this.parentArmy = parentArmy; // NEW: Set parent army reference
+            this.parentArmy = parentArmy;
             troopType = type;
             unitName = GetUnitName(type);
-            SetFormationStats(type);
-
             // Create individual troops
             for (int i = 0; i < count; i++)
             {
@@ -517,43 +467,7 @@ namespace ArmySystem
             }
         }
 
-        private void SetFormationStats(TroopType type)
-        {
-            switch (type)
-            {
-                case TroopType.PeasantLevy:
-                    baseMovementSpeed = 1.0f;
-                    break;
-                case TroopType.Spearmen:
-                    baseMovementSpeed = 0.8f;
-                    break;
-                case TroopType.Pikemen:
-                    baseMovementSpeed = 0.7f;
-                    break;
-                case TroopType.Archers:
-                    baseMovementSpeed = 0.9f;
-                    break;
-                case TroopType.Crossbowmen:
-                    baseMovementSpeed = 0.9f;
-                    break;
-                case TroopType.LightCavalry:
-                    baseMovementSpeed = 1.4f;
-                    break;
-                case TroopType.MenAtArms:
-                    baseMovementSpeed = 0.9f;
-                    break;
-                case TroopType.Knights:
-                    baseMovementSpeed = 1.2f;
-                    break;
-                case TroopType.Mercenaries:
-                    baseMovementSpeed = 0.9f;
-                    break;
-                case TroopType.Siege:
-                    baseMovementSpeed = 0.5f;
-                    break;
-            }
-        }
-
+        //LOOKS FINE FOR NOW, I WANT MIXED UNITS LATER ON
         private string GetUnitName(TroopType type)
         {
             switch (type)
@@ -572,16 +486,19 @@ namespace ArmySystem
             }
         }
 
+        //LOOKS FINE
         public int GetAliveCount()
         {
             return troops.Count(t => t.status == TroopStatus.Active);
         }
 
+        //LOOKS FINE
         public int GetWoundedCount()
         {
             return troops.Count(t => t.isWounded && t.status == TroopStatus.Active);
         }
 
+        //LOOKS FINE
         public float GetMovementSpeed()
         {
             if (troops.Count == 0) return baseMovementSpeed;
@@ -593,6 +510,7 @@ namespace ArmySystem
             return activeTroops.Average(t => t.GetMovementSpeed());
         }
 
+        //LOOKS FINE
         public float GetAverageMorale()
         {
             var activeTroops = troops.Where(t => t.status == TroopStatus.Active).ToList();
@@ -600,7 +518,7 @@ namespace ArmySystem
             return activeTroops.Average(t => t.morale);
         }
 
-        // NEW: Helper methods for the enhanced system
+        //LOOKS FINE
         public float GetAverageFatigue()
         {
             var activeTroops = troops.Where(t => t.status == TroopStatus.Active).ToList();
@@ -608,6 +526,7 @@ namespace ArmySystem
             return activeTroops.Average(t => t.fatigue);
         }
 
+        //LOOKS FINE
         public float GetAverageHunger()
         {
             var activeTroops = troops.Where(t => t.status == TroopStatus.Active).ToList();
@@ -615,6 +534,7 @@ namespace ArmySystem
             return activeTroops.Average(t => t.hunger);
         }
 
+        //LOOKS FINE
         public void ProcessDailyUpdate(Army parentArmy)
         {
             foreach (var troop in troops.Where(t => t.status == TroopStatus.Active))
@@ -629,6 +549,7 @@ namespace ArmySystem
             UpdateUnitCohesion();
         }
 
+        //LOOKS FINE
         private void UpdateUnitCohesion()
         {
             if (troops.Count == 0) return;
@@ -681,15 +602,15 @@ namespace ArmySystem
         public float health = 100f;
         public float maxHealth = 100f;
         public bool isWounded = false;
-        public float woundSeverity = 0f; // 0-1, affects dailyHealthDamage
+        public float woundSeverity = 0f; //Takes values from the 3 constants below
+        const float mildWound = 0.2f;
+        const float wound = 0.4f;
+        const float grievousWound = 0.6f;
 
         // Health modifiers
-        public float dailyHealthRegen = 1f;
-        public float regenModifier = 1f;
-        public float medicModifier = 1f;
-        public float dailyHealthDamage = 0f;
+        public float dailyHealthRegen = 10f;
         public float diseaseModifier = 1f;
-        public float woundsModifier = 1f;
+        public float starvingHealthDamage = 5f; // Damage per day when starving
 
         // Death mechanics
         public int deathSavesFailures = 0;
@@ -697,9 +618,9 @@ namespace ArmySystem
         private const float BASE_DEATH_CHANCE = 0.2f;
 
         // Morale System
-        public float morale = 100f;
+        public float morale = 50f;
         public float maxMorale = 100f;
-        public float baseDailyMorale = 0.5f;
+        public float baseMorale = 50f; // Base morale for all troops
 
         // Morale modifiers (these combine additively)
         public float moraleFoodModifier = 0f;
@@ -721,8 +642,8 @@ namespace ArmySystem
 
         public float hunger = 0f;
         public float maxHunger = 100f;
+        public bool isStarving = false;
 
-        // NEW: Food system tracking
         public float lastFoodReceived = 0f; // Track how much food this troop received
 
         // Experience and rank
@@ -732,7 +653,6 @@ namespace ArmySystem
         private readonly float[] rankThresholds = { 0, 100, 300, 600, 1000, 1500 };
 
         // Combat stats (base values)
-        private float baseArmor;
         private float baseDefense;
         private float baseSoftAttack;
         private float baseHardAttack;
@@ -746,10 +666,11 @@ namespace ArmySystem
         public float initiative = 1f;
 
         // Personal traits (for storytelling)
-        public string personalTrait; // "Brave", "Coward", "Lucky", etc.
+        public string personalTrait;
         public int battlesParticipated = 0;
         public int enemiesKilled = 0;
 
+        //LOOKS FINE
         public void Initialize(TroopType type)
         {
             troopType = type;
@@ -757,29 +678,42 @@ namespace ArmySystem
             GenerateName();
             SetCombatStats(type);
             SetHorseRequirements(type);
-            AssignRandomTrait();
+            if (requiredHorses > 0)
+            {
+                hasHorse = true; // Assign horse if required
+            }
+            else
+            {
+                hasHorse = false; // Infantry troops do not have horses by default
+            }
+            // 80% chance to have no trait
+            if (UnityEngine.Random.value > 0.8f)
+            {
+                AssignRandomTrait();
+            }
             RecalculateStats();
         }
 
-        // NEW: Food Requirement System
+        //LOOKS FINE
         public float GetBaseFoodRequirement()
         {
             switch (troopType)
             {
-                case TroopType.Knights: return 12f;
-                case TroopType.MenAtArms: return 10f;
-                case TroopType.LightCavalry: return 9f;
-                case TroopType.Mercenaries: return 8f;
-                case TroopType.Siege: return 8f;
-                case TroopType.Crossbowmen: return 7f;
-                case TroopType.Pikemen: return 6f;
-                case TroopType.Archers: return 6f;
+                case TroopType.Knights: return 20f;
+                case TroopType.MenAtArms: return 15f;
+                case TroopType.LightCavalry: return 10f;
+                case TroopType.Mercenaries: return 10f;
+                case TroopType.Siege: return 20f;
+                case TroopType.Crossbowmen: return 5f;
+                case TroopType.Pikemen: return 5f;
+                case TroopType.Archers: return 5f;
                 case TroopType.Spearmen: return 5f;
-                case TroopType.PeasantLevy: return 4f;
+                case TroopType.PeasantLevy: return 5f;
                 default: return 5f;
             }
         }
 
+        //LOOKS FINE
         private void GenerateName()
         {
             string[] firstNames = { "William", "Robert", "Richard", "John", "Thomas", "Henry", "Geoffrey", "Hugh", "Ralph", "Walter" };
@@ -789,43 +723,45 @@ namespace ArmySystem
                        lastNames[UnityEngine.Random.Range(0, lastNames.Length)];
         }
 
+        //LOOKS FINE, NEED TO TEST
         private void SetCombatStats(TroopType type)
         {
             switch (type)
             {
                 case TroopType.PeasantLevy:
-                    baseArmor = 5f; baseDefense = 2f; baseSoftAttack = 15f; baseHardAttack = 5f; baseMovementSpeed = 1.0f;
+                    armor = 5f; baseDefense = 2f; baseSoftAttack = 15f; baseHardAttack = 5f; baseMovementSpeed = 1.0f;
                     break;
                 case TroopType.Spearmen:
-                    baseArmor = 20f; baseDefense = 5f; baseSoftAttack = 20f; baseHardAttack = 15f; baseMovementSpeed = 0.8f;
+                    armor = 20f; baseDefense = 5f; baseSoftAttack = 20f; baseHardAttack = 15f; baseMovementSpeed = 0.8f;
                     break;
                 case TroopType.Pikemen:
-                    baseArmor = 25f; baseDefense = 8f; baseSoftAttack = 25f; baseHardAttack = 20f; baseMovementSpeed = 0.7f;
+                    armor = 25f; baseDefense = 8f; baseSoftAttack = 25f; baseHardAttack = 20f; baseMovementSpeed = 0.7f;
                     break;
                 case TroopType.Archers:
-                    baseArmor = 10f; baseDefense = 3f; baseSoftAttack = 30f; baseHardAttack = 10f; baseMovementSpeed = 0.9f;
+                    armor = 10f; baseDefense = 3f; baseSoftAttack = 30f; baseHardAttack = 10f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.Crossbowmen:
-                    baseArmor = 15f; baseDefense = 4f; baseSoftAttack = 25f; baseHardAttack = 25f; baseMovementSpeed = 0.9f;
+                    armor = 15f; baseDefense = 4f; baseSoftAttack = 25f; baseHardAttack = 25f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.LightCavalry:
-                    baseArmor = 30f; baseDefense = 6f; baseSoftAttack = 35f; baseHardAttack = 20f; baseMovementSpeed = 1.4f;
+                    armor = 30f; baseDefense = 6f; baseSoftAttack = 35f; baseHardAttack = 20f; baseMovementSpeed = 1.4f;
                     break;
                 case TroopType.MenAtArms:
-                    baseArmor = 60f; baseDefense = 10f; baseSoftAttack = 40f; baseHardAttack = 35f; baseMovementSpeed = 0.9f;
+                    armor = 60f; baseDefense = 10f; baseSoftAttack = 40f; baseHardAttack = 35f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.Knights:
-                    baseArmor = 80f; baseDefense = 15f; baseSoftAttack = 50f; baseHardAttack = 45f; baseMovementSpeed = 1.2f;
+                    armor = 80f; baseDefense = 15f; baseSoftAttack = 50f; baseHardAttack = 45f; baseMovementSpeed = 1.2f;
                     break;
                 case TroopType.Mercenaries:
-                    baseArmor = 40f; baseDefense = 7f; baseSoftAttack = 35f; baseHardAttack = 30f; baseMovementSpeed = 0.9f;
+                    armor = 40f; baseDefense = 7f; baseSoftAttack = 35f; baseHardAttack = 30f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.Siege:
-                    baseArmor = 10f; baseDefense = 2f; baseSoftAttack = 5f; baseHardAttack = 60f; baseMovementSpeed = 0.5f;
+                    armor = 10f; baseDefense = 2f; baseSoftAttack = 5f; baseHardAttack = 60f; baseMovementSpeed = 0.5f;
                     break;
             }
         }
 
+        //LOOKS FINE
         private void SetHorseRequirements(TroopType type)
         {
             switch (type)
@@ -844,9 +780,10 @@ namespace ArmySystem
             }
         }
 
+        //LOOKS FINE
         private void AssignRandomTrait()
         {
-            string[] traits = { "Brave", "Cautious", "Lucky", "Unlucky", "Stalwart", "Nervous", "Veteran", "Green" };
+            string[] traits = { "Brave", "Craven", "Cautious", "Lucky", "Unlucky", "Stalwart", "Veteran"};
             personalTrait = traits[UnityEngine.Random.Range(0, traits.Length)];
 
             // Apply trait effects
@@ -854,86 +791,67 @@ namespace ArmySystem
             {
                 case "Brave":
                     maxMorale += 10f;
-                    morale = maxMorale;
+                    baseMorale += 10f;
+                    break;
+                case "Craven":
+                    maxMorale -= 10f;
+                    baseMorale -= 5f;
                     break;
                 case "Cautious":
                     baseDefense += 2f;
                     break;
                 case "Lucky":
-                    // Handled in death/desertion rolls
+                    // Handled in death/desertion rolls, increases chances of success by 30%
                     break;
                 case "Unlucky":
-                    // Handled in death/desertion rolls
+                    // Handled in death/desertion rolls, reduces chances of success by 30%
                     break;
                 case "Stalwart":
-                    woundsModifier *= 0.8f;
+                    // Handled in health updates, reduces wounds by 20%
                     break;
-                case "Nervous":
-                    maxMorale -= 10f;
-                    morale = Mathf.Min(morale, maxMorale);
+                case "Veteran":
+                    rank = 3; // Veteran troops start at rank 3
+                    experience = 300f; // Set initial experience for veteran status
                     break;
             }
         }
 
+        //LOOKS FINE, NEED TO TEST
         public void RecalculateStats()
         {
             // Start with base stats
-            armor = baseArmor;
             defense = baseDefense;
             softAttack = baseSoftAttack;
             hardAttack = baseHardAttack;
 
-            // Apply horse modifiers
-            if (requiredHorses > 0 && !hasHorse)
-            {
-                // Troops that require horses but don't have them suffer severe penalties
-                armor *= 0.5f;
-                defense *= 0.5f;
-                softAttack *= 0.5f;
-                hardAttack *= 0.5f;
-
-                Debug.Log($"{troopName} ({troopType}) lacks required horses - combat stats halved!");
-            }
-            else if (requiredHorses == 0 && hasHorse)
-            {
-                // Infantry with horses get mobility bonus but no combat bonus
-                // Combat stats remain the same, only movement is affected
-            }
-
             // Apply rank bonuses
             float rankMultiplier = 1f + (rank * 0.1f);
-            armor *= rankMultiplier;
             defense *= rankMultiplier;
             softAttack *= rankMultiplier;
             hardAttack *= rankMultiplier;
 
-            // NEW: Apply supply level modifier
+            // Apply supply level modifier
             if (parentUnit?.parentArmy != null)
             {
-                float supplyModifier = parentUnit.parentArmy.GetCombatEffectivenessModifier();
-                armor *= supplyModifier;
+                float supplyModifier = parentUnit.parentArmy.GetSupplyMultiplier();
                 defense *= supplyModifier;
                 softAttack *= supplyModifier;
                 hardAttack *= supplyModifier;
             }
         }
 
+        //LOOKS FINE
         public float GetBaseMovementSpeed()
         {
             return baseMovementSpeed;
         }
 
+        //LOOKS FINE, NEED TO TEST
         public float GetMovementSpeed()
         {
             float effectiveSpeed = baseMovementSpeed;
 
-            // Apply horse modifiers
-            if (requiredHorses > 0 && !hasHorse)
-            {
-                // Cavalry without horses move at half speed
-                effectiveSpeed *= 0.5f;
-            }
-            else if (requiredHorses == 0 && hasHorse)
+            if (requiredHorses == 0 && hasHorse)
             {
                 // Infantry with horses get speed bonus
                 effectiveSpeed *= (1f + horseMovementBonus);
@@ -942,16 +860,18 @@ namespace ArmySystem
             // Adjust speed based on wounded troops
             if (isWounded)
             {
-                effectiveSpeed *= 0.7f;
+                effectiveSpeed *= 0.8f;
             }
 
             // Fatigue penalty
-            float fatigueRatio = fatigue / maxFatigue;
-            effectiveSpeed *= (1f - fatigueRatio * 0.3f);
-
+            if (fatigue > 70)
+            {
+                effectiveSpeed *= 0.8f;
+            }
             return effectiveSpeed;
         }
 
+        //LOOKS FINE, NEED TO TEST
         public void AddFatigue(float amount)
         {
             float fatigueToAdd = amount;
@@ -965,22 +885,55 @@ namespace ArmySystem
             fatigue = Mathf.Min(fatigue + fatigueToAdd, maxFatigue);
         }
 
+        //LOOKS FINE, NEED TO TEST
         public void ProcessDailyUpdate(Army parentArmy)
         {
-            UpdateHealth(parentArmy);
-            UpdateMorale(parentArmy);
-            UpdateFatigue();
             UpdateHunger(parentArmy);
+            //UpdateMorale(parentArmy);
+            UpdateHealth(parentArmy);
             CheckRankUp();
         }
 
+        //LOOKS FINE, NEED TO TEST
         private void UpdateHealth(Army parentArmy)
         {
             if (status != TroopStatus.Active) return;
 
             // Calculate health change
-            float healthGain = dailyHealthRegen * regenModifier * medicModifier * parentArmy.armyMedicModifier;
-            float healthLoss = dailyHealthDamage * diseaseModifier * woundsModifier;
+            float supplyHealthRegen = parentArmy.GetSupplyMultiplier();
+            float healthDamage = 0f;
+            float healthLoss = 0, healthGain = 0;
+            if (isWounded)
+            {
+                // Apply wound severity to health damage
+                if (woundSeverity >= grievousWound)
+                {
+                    healthDamage = 10f; // Grievous wounds cause significant damage
+                }
+                else if (woundSeverity >= wound)
+                {
+                    healthDamage = 5f; // Regular wounds cause moderate damage
+                }
+                else if (woundSeverity >= mildWound)
+                {
+                    healthDamage = 2f; // Mild wounds cause minor damage
+                }
+            }
+
+            if (isStarving)
+            {
+                healthGain = 0f; // No health gain when starving
+                healthLoss = (healthDamage + starvingHealthDamage) * diseaseModifier;
+            }
+            else
+            {
+                healthGain = dailyHealthRegen * parentArmy.armyMedicModifier * parentArmy.armyCampQuality * supplyHealthRegen;
+                healthLoss = healthDamage * diseaseModifier;
+            }
+            if(personalTrait == "Stalwart")
+            {
+                healthLoss *= 0.8f; // Stalwart trait reduces health loss from wounds
+            }
 
             health += healthGain - healthLoss;
             health = Mathf.Clamp(health, 10f, maxHealth);
@@ -989,7 +942,6 @@ namespace ArmySystem
             if (isWounded && health > 50f)
             {
                 isWounded = false;
-                dailyHealthDamage = 0f;
                 woundSeverity = 0f;
             }
 
@@ -1000,6 +952,7 @@ namespace ArmySystem
             }
         }
 
+        //LOOKS FINE, NEED TO TEST
         private void CheckDeathSave()
         {
             float deathChance = BASE_DEATH_CHANCE + (deathSavesFailures * 0.15f);
@@ -1024,12 +977,12 @@ namespace ArmySystem
             }
         }
 
-        private void UpdateMorale(Army parentArmy)
+        //LOOKS FINE, NEED TO TEST
+        public void UpdateMorale(Army parentArmy)
         {
+            //Ignore morale if soldier is dead or deserted
             if (status != TroopStatus.Active) return;
 
-            // Calculate morale modifiers - UPDATED for new food system
-            // Use the new food system instead of old armySupplyStatus
             float expectedFood = GetBaseFoodRequirement() * parentArmy.GetSupplyMultiplier();
             float foodRatio = expectedFood > 0 ? lastFoodReceived / expectedFood : 1f;
 
@@ -1038,42 +991,34 @@ namespace ArmySystem
             else if (foodRatio >= 0.8f)
                 moraleFoodModifier = 0f; // No change
             else if (foodRatio >= 0.5f)
-                moraleFoodModifier = -5f; // Poorly fed
+                moraleFoodModifier = -10f; // Poorly fed
             else
-                moraleFoodModifier = -10f; // Starving
+                moraleFoodModifier = -30f; // Starving
 
-            moraleCampModifier = (parentArmy.armyCampQuality - 1f) * 5f; // -5 to +2.5
-            moraleHealthModifier = (health / maxHealth - 0.5f) * 10f; // -5 to +5
-            moraleFatigueModifier = -(fatigue / maxFatigue) * 10f; // 0 to -10
-
-            // Horse morale modifier - troops without required horses have lower morale
-            float horseMoraleModifier = 0f;
-            if (requiredHorses > 0 && !hasHorse)
-            {
-                horseMoraleModifier = -5f; // Cavalry without horses are demoralized
-            }
+            moraleCampModifier = (parentArmy.armyCampQuality - 1f) * 50f; // armyCampQuality values: 0.8 = poor camp, 1 = average camp, 1.2 = good camp, so morale changes have values between -10 and +10
+            moraleHealthModifier = (health / maxHealth - 0.5f) * 20f; // More than half health = positive modifier, less than half = negative modifier. Can take values between -10 and +10, -10 not really possible because of 0 health
+            moraleFatigueModifier = -(fatigue / maxFatigue - 0.5f) * 20f; // Can take values between -10 and +10, 10 for no fatigue, -10 for maximum fatigue
 
             // Battle history modifier
-            if (parentArmy.recentWins > parentArmy.recentLosses)
-                moraleBattleModifier = Mathf.Min(parentArmy.recentWins - parentArmy.recentLosses, 5) * 2f;
-            else if (parentArmy.recentLosses > parentArmy.recentWins)
-                moraleBattleModifier = -Mathf.Min(parentArmy.recentLosses - parentArmy.recentWins, 5) * 3f;
+            // If there are more losses than wins, a morale debuff is added, otherwise, a buff is added.
+            // Both buffs and debuffs follow the formula battleDiff * 5f, where battleDiff is the difference between recent wins and losses.
+            moraleBattleModifier = (parentArmy.recentWins - parentArmy.recentLosses) * 5f;
 
             // Apply daily morale change
-            float totalModifier = moraleFoodModifier + moraleBattleModifier + moraleCampModifier +
-                                moraleHealthModifier + moraleFatigueModifier + horseMoraleModifier;
+            float totalModifier = moraleFoodModifier + moraleCampModifier +
+                                moraleHealthModifier + moraleFatigueModifier + moraleBattleModifier;
 
-            float moraleChange = baseDailyMorale * (1f + totalModifier / 10f);
-            morale += moraleChange;
+            morale = baseMorale + totalModifier; // Ensure base morale is always added
             morale = Mathf.Clamp(morale, 10f, maxMorale);
 
             // Desertion checks if morale is critical
-            if (morale <= 20f && moraleChange < 0)
+            if (morale <= 20f)
             {
                 CheckDesertionSave();
             }
         }
 
+        //LOOKS FINE, NEED TO TEST
         private void CheckDesertionSave()
         {
             float desertionChance = BASE_DESERTION_CHANCE + (desertionSavesFailures * 0.1f);
@@ -1099,45 +1044,23 @@ namespace ArmySystem
             }
         }
 
-        private void UpdateFatigue()
-        {
-            // MODIFIED: Natural fatigue recovery (faster when mounted and resting)
-            // The new hourly system handles this in the Army class, but we keep some daily recovery
-            float recoveryRate = fatigueRegen * fatigueModifier * 0.2f; // Reduced since hourly system handles most of it
-            if (hasHorse)
-            {
-                recoveryRate *= 1.2f; // 20% faster recovery when mounted
-            }
-
-            fatigue -= recoveryRate;
-            fatigue = Mathf.Clamp(fatigue, 0f, maxFatigue);
-        }
-
+        //LOOKS FINE, NEED TO TEST
         private void UpdateHunger(Army parentArmy)
         {
-            // MODIFIED: Hunger is now managed by the army's food distribution system
-            // But we still handle extreme hunger effects here
-            if (hunger >= 80f)
+            if (hunger > 40f)
             {
-                dailyHealthDamage = Mathf.Max(dailyHealthDamage, 2f);
-            }
-            else if (hunger < 20f)
-            {
-                // Very well fed - bonus health recovery
-                dailyHealthDamage = Mathf.Max(0, dailyHealthDamage - 1f);
+                isStarving = true;
             }
         }
 
+        //LOOKS FINE
         private void CheckRankUp()
         {
             if (rank < 5 && experience >= rankThresholds[rank + 1])
             {
                 rank++;
-
-                // Rank up bonuses
+                // Rank up bonus
                 maxHealth += 5f;
-                maxMorale += 5f;
-
                 // Recalculate stats with new rank
                 RecalculateStats();
 
@@ -1145,6 +1068,7 @@ namespace ArmySystem
             }
         }
 
+        //LOOKS FINE, NEED TO TEST
         public void TakeDamage(float damage, bool inBattle = true)
         {
             health -= damage;
@@ -1152,19 +1076,33 @@ namespace ArmySystem
             if (health <= 50f && !isWounded)
             {
                 isWounded = true;
-                woundSeverity = UnityEngine.Random.Range(0.3f, 0.8f);
-                dailyHealthDamage = woundSeverity * 5f;
+                int woundType = UnityEngine.Random.Range(0, 3);
+                switch (woundType)
+                {
+                    case 0:
+                        woundSeverity = mildWound;
+                        break;
+                    case 1:
+                        woundSeverity = wound;
+                        break;
+                    case 2:
+                        woundSeverity = grievousWound;
+                        break;
+                }
             }
 
-            if (inBattle)
-            {
-                // Battle experience
-                experience += 5f;
-                battlesParticipated++;
 
-                // Morale damage from being hurt
-                morale -= damage * 0.2f;
-            }
+            // I DONT LIKE THIS BATTLE IMPLEMENTATION BUT THE IDEA IS NICE 
+
+            //if (inBattle)
+            //{
+            //    // Battle experience
+            //    experience += 5f;
+            //    battlesParticipated++;
+
+            //    // Morale damage from being hurt
+            //    morale -= damage * 0.2f;
+            //}
 
             // Immediate death check for massive damage
             if (health <= 0)
@@ -1173,204 +1111,34 @@ namespace ArmySystem
             }
         }
 
+        //LOOKS FINE, NEED TO TEST
         public float CalculateCombatEffectiveness()
         {
             float effectiveness = 1f;
 
-            // Health factor
-            effectiveness *= (health / maxHealth) * 0.7f + 0.3f; // Never below 30%
-
+            // Wound factor
+            if (isWounded)
+            {
+                effectiveness *= 1f - woundSeverity; // 30-80% reduction based on wound severity
+            }
             // Morale factor
-            effectiveness *= (morale / maxMorale) * 0.8f + 0.2f; // Never below 20%
+            if (morale < 30)
+                effectiveness *= 0.8f;
+            else if (morale > 70)
+                effectiveness *= 1.2f;
 
             // Fatigue factor
-            effectiveness *= 1f - (fatigue / maxFatigue) * 0.5f; // Up to 50% reduction
+            effectiveness *= 1f - (fatigue / maxFatigue) * 0.2f; // The multiplier ranges between 0.8 and 1.0
 
-            // NEW: Hunger factor
-            effectiveness *= 1f - (hunger / maxHunger) * 0.3f; // Up to 30% reduction
+            effectiveness *= 1f - (hunger / maxHunger) * 0.2f; // The multiplier ranges between 0.8 and 1.0
 
             // Rank bonus
             effectiveness *= 1f + (rank * 0.1f); // 10% per rank
 
             // Unit cohesion
             if (parentUnit != null)
-                effectiveness *= parentUnit.unitCohesion;
-
-            // Horse penalty for troops that require horses but don't have them
-            if (requiredHorses > 0 && !hasHorse)
-            {
-                effectiveness *= 0.5f; // Major combat effectiveness penalty
-            }
-
+                effectiveness *= parentUnit.unitCohesion; // This also ranges between 0.8 and 1.2
             return effectiveness;
-        }
-
-        public string GetStatusReport()
-        {
-            string horseStatus = "";
-            if (requiredHorses > 0)
-            {
-                horseStatus = hasHorse ? " [Mounted]" : " [DISMOUNTED - Combat Reduced!]";
-            }
-            else if (hasHorse)
-            {
-                horseStatus = " [Horse Available - Speed Bonus]";
-            }
-
-            return $"{troopName} - {troopType} (Rank {rank}){horseStatus}\n" +
-                   $"Health: {health:F0}/{maxHealth:F0} | Morale: {morale:F0}/{maxMorale:F0} | Fatigue: {fatigue:F0}/{maxFatigue:F0}\n" +
-                   $"Hunger: {hunger:F0}/{maxHunger:F0} | Food Received: {lastFoodReceived:F1}/{GetBaseFoodRequirement():F1}\n" +
-                   $"Combat: ATK {softAttack:F0}/{hardAttack:F0} | DEF {defense:F0} | ARM {armor:F0} | SPD {GetMovementSpeed():F1}\n" +
-                   $"Status: {(isWounded ? "Wounded" : "Healthy")} | {personalTrait}";
-        }
-    }
-
-    // Helper class for army management UI and testing - ENHANCED
-    public static class ArmyHelper
-    {
-        public static Army CreateTestArmy(string name, HexCell location, int horses = 20, float food = 2000f)
-        {
-            Army army = new Army();
-            army.Initialize(name, location, horses, food);
-
-            // Add some test units
-            army.AddUnit(TroopType.Knights, 5);           // Requires 5 horses
-            army.AddUnit(TroopType.MenAtArms, 10);        // Requires 10 horses  
-            army.AddUnit(TroopType.LightCavalry, 8);      // Requires 8 horses
-            army.AddUnit(TroopType.Archers, 15);          // No horses required
-            army.AddUnit(TroopType.Spearmen, 20);         // No horses required
-            army.AddUnit(TroopType.PeasantLevy, 30);      // No horses required
-
-            Debug.Log($"Created army '{name}' with {army.GetTotalTroopCount()} troops, {horses} horses, and {food} food");
-            Debug.Log(army.GetHorseStatusReport());
-            Debug.Log(army.GetSupplyStatusReport());
-
-            return army;
-        }
-
-        public static void PrintArmyReport(Army army)
-        {
-            Debug.Log($"\n=== ARMY REPORT: {army.armyName} ===");
-            Debug.Log($"Total Troops: {army.GetTotalTroopCount()}");
-            Debug.Log($"Average Movement Speed: {army.GetAverageMovementSpeed():F2}");
-            Debug.Log(army.GetHorseStatusReport());
-            Debug.Log(army.GetSupplyStatusReport());
-
-            // NEW: Calculate army averages
-            var allTroops = army.units.SelectMany(u => u.troops).Where(t => t.status == TroopStatus.Active);
-            if (allTroops.Any())
-            {
-                float avgFatigue = allTroops.Average(t => t.fatigue);
-                float avgHunger = allTroops.Average(t => t.hunger);
-                float avgMorale = allTroops.Average(t => t.morale);
-
-                Debug.Log($"Army Averages - Fatigue: {avgFatigue:F1}, Hunger: {avgHunger:F1}, Morale: {avgMorale:F1}");
-            }
-
-            Debug.Log("\n--- UNIT BREAKDOWN ---");
-            foreach (var unit in army.units)
-            {
-                Debug.Log($"{unit.unitName}: {unit.GetAliveCount()} troops, Speed: {unit.GetMovementSpeed():F2}");
-                Debug.Log($"  Avg Fatigue: {unit.GetAverageFatigue():F1}, Avg Hunger: {unit.GetAverageHunger():F1}, Avg Morale: {unit.GetAverageMorale():F1}");
-
-                // Show horse allocation for first few troops in each unit
-                var sampleTroops = unit.troops.Where(t => t.status == TroopStatus.Active).Take(3);
-                foreach (var troop in sampleTroops)
-                {
-                    string horseStatus = troop.hasHorse ? "[Mounted]" :
-                                       (troop.requiredHorses > 0 ? "[DISMOUNTED]" : "[On Foot]");
-                    Debug.Log($"  - {troop.troopName}: {horseStatus} Speed: {troop.GetMovementSpeed():F2}");
-                }
-            }
-        }
-
-        public static void TestHorseReallocation(Army army)
-        {
-            Debug.Log("\n=== TESTING HORSE REALLOCATION ===");
-            PrintArmyReport(army);
-
-            Debug.Log("\nRemoving 10 horses...");
-            army.RemoveHorses(10);
-            PrintArmyReport(army);
-
-            Debug.Log("\nAdding 15 horses...");
-            army.AddHorses(15);
-            PrintArmyReport(army);
-
-            Debug.Log("\nSimulating battle casualties (removing 5 knights)...");
-            var knights = army.units.First(u => u.troopType == TroopType.Knights);
-            for (int i = 0; i < 5 && knights.troops.Count > 0; i++)
-            {
-                knights.troops[0].status = TroopStatus.Dead;
-                knights.troops.RemoveAt(0);
-            }
-            army.RedistributeHorses();
-            PrintArmyReport(army);
-        }
-
-        // NEW: Test methods for the enhanced systems
-        public static void TestSupplySystem(Army army)
-        {
-            Debug.Log("\n=== TESTING SUPPLY SYSTEM ===");
-            PrintArmyReport(army);
-
-            Debug.Log("\nTrying to change to Well Supplied...");
-            army.TryChangeSupplyLevel(SupplyLevel.WellSupplied);
-            PrintArmyReport(army);
-
-            Debug.Log("\nSimulating 2 days...");
-            if (GameTimeManager.Instance != null)
-            {
-                for (int i = 0; i < 2; i++)
-                {
-                    army.OnTimeUpdate(GameTimeManager.Instance.CurrentGameTime.AddDays(i + 1));
-                }
-            }
-            PrintArmyReport(army);
-
-            Debug.Log("\nTrying to change to Low Supply...");
-            army.TryChangeSupplyLevel(SupplyLevel.Low);
-            PrintArmyReport(army);
-        }
-
-        public static void TestMovementFatigue(Army army)
-        {
-            Debug.Log("\n=== TESTING MOVEMENT FATIGUE ===");
-            PrintArmyReport(army);
-
-            Debug.Log("\nSetting army to marching state...");
-            army.SetMovementState(MovementState.Marching);
-
-            Debug.Log("\nSimulating 4 hours of marching...");
-            if (GameTimeManager.Instance != null)
-            {
-                for (int i = 1; i <= 4; i++)
-                {
-                    army.OnTimeUpdate(GameTimeManager.Instance.CurrentGameTime.AddHours(i));
-                    Debug.Log($"After {i} hour(s) of marching:");
-                    var avgFatigue = army.units.SelectMany(u => u.troops)
-                                              .Where(t => t.status == TroopStatus.Active)
-                                              .Average(t => t.fatigue);
-                    Debug.Log($"  Average fatigue: {avgFatigue:F1}");
-                }
-            }
-
-            Debug.Log("\nSetting army to stationary (rest)...");
-            army.SetMovementState(MovementState.Stationary);
-
-            Debug.Log("\nSimulating 4 hours of rest...");
-            if (GameTimeManager.Instance != null)
-            {
-                for (int i = 5; i <= 8; i++)
-                {
-                    army.OnTimeUpdate(GameTimeManager.Instance.CurrentGameTime.AddHours(i));
-                    Debug.Log($"After {i - 4} hour(s) of rest:");
-                    var avgFatigue = army.units.SelectMany(u => u.troops)
-                                              .Where(t => t.status == TroopStatus.Active)
-                                              .Average(t => t.fatigue);
-                    Debug.Log($"  Average fatigue: {avgFatigue:F1}");
-                }
-            }
         }
     }
 }

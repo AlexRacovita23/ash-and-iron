@@ -7,7 +7,6 @@ public class ArmySystemIntegration : MonoBehaviour
     [Header("Integration Settings")]
     public HexPathfindingController playerPathfinding;
     public ArmyManager armyManager;
-    public EnemyArmySpawner enemySpawner;
 
     [Header("Setup")]
     public bool autoSetup = true;
@@ -32,9 +31,6 @@ public class ArmySystemIntegration : MonoBehaviour
 
         if (armyManager == null)
             armyManager = FindFirstObjectByType<ArmyManager>();
-
-        if (enemySpawner == null)
-            enemySpawner = FindFirstObjectByType<EnemyArmySpawner>();
 
         // Set up event connections
         if (playerPathfinding != null)
@@ -136,7 +132,7 @@ public class ArmySystemIntegration : MonoBehaviour
 
         // Clear existing army
         playerArmy.units.Clear();
-        playerArmy.totalHorses = 25;
+        playerArmy.excessHorses = 25;
 
         // Add custom composition
         playerArmy.AddUnit(TroopType.Knights, 5);
@@ -148,49 +144,5 @@ public class ArmySystemIntegration : MonoBehaviour
         playerArmy.AddUnit(TroopType.PeasantLevy, 30);
 
         Debug.Log("Created custom test army with mixed composition");
-    }
-
-    // Debug methods for testing
-    [ContextMenu("Test Army Creation")]
-    void TestArmyCreation()
-    {
-        CreateCustomTestArmy();
-    }
-
-    [ContextMenu("Spawn Enemy Army")]
-    public void TestEnemySpawn()
-    {
-        if (armyManager != null && playerPathfinding?.hexGrid != null)
-        {
-            var randomCell = playerPathfinding.hexGrid.allCells
-                .Where(c => c.isWalkable)
-                .OrderBy(c => Random.value)
-                .FirstOrDefault();
-
-            if (randomCell != null)
-            {
-                armyManager.SpawnEnemyArmy(randomCell, null, 1.2f);
-            }
-        }
-    }
-
-    [ContextMenu("Print Army Report")]
-    void TestArmyReport()
-    {
-        var playerArmy = armyManager?.GetPlayerArmy();
-        if (playerArmy != null)
-        {
-            ArmyHelper.PrintArmyReport(playerArmy);
-        }
-    }
-
-    [ContextMenu("Test Horse Reallocation")]
-    void TestHorseReallocation()
-    {
-        var playerArmy = armyManager?.GetPlayerArmy();
-        if (playerArmy != null)
-        {
-            ArmyHelper.TestHorseReallocation(playerArmy);
-        }
     }
 }

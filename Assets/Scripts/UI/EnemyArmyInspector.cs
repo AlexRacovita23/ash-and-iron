@@ -148,7 +148,6 @@ public class EnemyArmyInspector : MonoBehaviour
             info += "<color=green><b>✓ Weaker</b></color>\n";
 
         info += $"<b>Movement Speed:</b> {army.GetAverageMovementSpeed():F2}\n";
-        info += $"<b>Mounted Units:</b> {army.horsesInUse}/{army.totalHorses}\n\n";
 
         // Unit composition
         info += "<b>OBSERVED FORCES:</b>\n";
@@ -216,12 +215,6 @@ public class EnemyArmyInspector : MonoBehaviour
             {
                 requiredHorses += troop.requiredHorses;
             }
-        }
-
-        if (army.totalHorses < requiredHorses)
-        {
-            analysis += $"• <color=green>⚠ Horse shortage: {army.totalHorses}/{requiredHorses}</color>\n";
-            analysis += "• <color=green>Reduced cavalry effectiveness</color>\n";
         }
 
         if (analysis == "")
