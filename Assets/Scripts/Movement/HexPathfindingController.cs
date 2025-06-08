@@ -8,14 +8,6 @@ using ArmySystem;
 
 public class HexPathfindingController : MonoBehaviour, ITimeDependent
 {
-
-    [Header("Army Integration")]
-    public bool enableArmyIntegration = true;
-    private HexCell lastArmyCell;
-
-    [Header("Army Movement Integration")]
-    public bool enableArmyMovementStates = true;
-
     // References to required components
     public HexGrid hexGrid;
     private Camera mainCamera;
@@ -185,20 +177,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
                 Debug.Log($"Path found with {path.Count} steps. Estimated time: {totalMovementMinutes:F1} game minutes");
 
-                // Show warning if movement will be slow due to army condition
-                if (enableArmyMovementStates && ArmyManager.Instance != null)
-                {
-                    Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
-                    if (playerArmy != null)
-                    {
-                        var allTroops = playerArmy.units.SelectMany(u => u.troops).Where(t => t.status == TroopStatus.Active);
-                        if (allTroops.Any())
-                        {
-                            float avgFatigue = allTroops.Average(t => t.fatigue);
-                        }
-                    }
-                }
-
                 // Setup movement path
                 movementPath.Clear();
                 foreach (var cell in path)
@@ -241,9 +219,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
     public bool CanArmyMove()
     {
-        if (!enableArmyMovementStates || ArmyManager.Instance == null)
-            return true;
-
         Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
         if (playerArmy == null)
             return true;
@@ -255,7 +230,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         float avgFatigue = allTroops.Average(t => t.fatigue);
 
         // Army refuses to move if too exhausted or demoralized
-        if (avgFatigue > 95f)
+        if (avgFatigue > 90f)
         {
             Debug.Log("Army is too exhausted to move! They need rest.");
             return false;
@@ -274,8 +249,8 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
         currentTargetCell = targetCell;
 
-        // NEW: Set army to marching state when movement begins
-        if (enableArmyMovementStates && ArmyManager.Instance != null)
+        // Set army to marching state when movement begins
+        if (ArmyManager.Instance != null)
         {
             Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
             if (playerArmy != null)
@@ -298,7 +273,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
         visualMovementTimer = 0f;
 
-        // Start waiting for movement time (Phase 1)
+        // Start waiting for movement time
         isWaitingForMovementTime = true;
         isMoving = false;
 
@@ -309,7 +284,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
     {
         float baseTime = baseMovementMinutes * targetCell.movementCost;
 
-        if (enableArmyMovementStates && ArmyManager.Instance != null)
+        if (ArmyManager.Instance != null)
         {
             Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
             if (playerArmy != null)
@@ -325,7 +300,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
     void OnMovementPathCompleted()
     {
-        if (enableArmyMovementStates && ArmyManager.Instance != null)
+        if (ArmyManager.Instance != null)
         {
             Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
             if (playerArmy != null)
@@ -373,8 +348,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             TimeSpan remaining = movementEndTime - GameTimeManager.Instance.CurrentGameTime;
             remainingMovementTime = (float)remaining.TotalMinutes;
 
-            // You can display this somewhere in your UI
-            // For now, just log it periodically
+            // Log the movement timer periodically
             if (Time.frameCount % 30 == 0) // Every half second at 60 FPS
             {
                 Debug.Log($"Movement time remaining: {remaining.TotalMinutes:F1} game minutes");
@@ -568,41 +542,30 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
     private void OnMovedToNewCell(HexCell newCell)
     {
-        if (enableArmyIntegration && newCell != lastArmyCell)
+        if (ArmyManager.Instance != null)
         {
-            lastArmyCell = newCell;
-
-            if (ArmyManager.Instance != null)
-            {
-                ArmyManager.Instance.OnPlayerMoved(newCell);
-            }
-
-            AddMovementEffectsToArmy(newCell);
+            ArmyManager.Instance.OnPlayerMoved(newCell);
         }
+        AddMovementEffectsToArmy(newCell);
     }
 
     void AddMovementEffectsToArmy(HexCell destination)
     {
-        if (!enableArmyIntegration) return;
-
         Army playerArmy = ArmyManager.Instance?.GetPlayerArmy();
         if (playerArmy == null) return;
 
-        // Calculate fatigue based on terrain and army composition
-        float baseFatigue = 3f;
-        float terrainModifier = destination.movementCost;
+        // Calculate fatigue based on terrain
+        float baseFatigue = 5f;
+        float terrainModifier = destination.movementCost - 1;
 
-        // Army size modifier (larger armies move slower and get more tired)
-        float sizeModifier = 1f + (playerArmy.GetTotalTroopCount() / 100f) * 0.2f;
-
-        float totalFatigue = baseFatigue * terrainModifier * sizeModifier;
+        float extraFatigue = baseFatigue * terrainModifier;
 
         // Apply to all troops
         foreach (var unit in playerArmy.units)
         {
             foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active))
             {
-                troop.AddFatigue(totalFatigue);
+                troop.AddFatigue(extraFatigue);
             }
         }
     }

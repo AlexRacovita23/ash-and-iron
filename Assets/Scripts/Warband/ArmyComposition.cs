@@ -54,7 +54,7 @@ namespace ArmySystem
         private const int BATTLE_HISTORY_DAYS = 30;
 
         // LOOKS FINE, NEED TO TEST
-        public void Initialize(string name, HexCell startingLocation, int startingHorses = 0, float startingFood = 1000f)
+        public void Initialize(string name, HexCell startingLocation, int startingHorses, float startingFood)
         {
             armyName = name;
             currentLocation = startingLocation;
@@ -691,6 +691,8 @@ namespace ArmySystem
             {
                 AssignRandomTrait();
             }
+            float expectedFood = GetBaseFoodRequirement();
+            lastFoodReceived = expectedFood;
             RecalculateStats();
         }
 
@@ -889,7 +891,6 @@ namespace ArmySystem
         public void ProcessDailyUpdate(Army parentArmy)
         {
             UpdateHunger(parentArmy);
-            //UpdateMorale(parentArmy);
             UpdateHealth(parentArmy);
             CheckRankUp();
         }
