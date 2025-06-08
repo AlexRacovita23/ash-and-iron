@@ -1092,19 +1092,6 @@ namespace ArmySystem
                 }
             }
 
-
-            // I DONT LIKE THIS BATTLE IMPLEMENTATION BUT THE IDEA IS NICE 
-
-            //if (inBattle)
-            //{
-            //    // Battle experience
-            //    experience += 5f;
-            //    battlesParticipated++;
-
-            //    // Morale damage from being hurt
-            //    morale -= damage * 0.2f;
-            //}
-
             // Immediate death check for massive damage
             if (health <= 0)
             {

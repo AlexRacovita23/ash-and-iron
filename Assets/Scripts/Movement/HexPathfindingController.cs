@@ -8,6 +8,9 @@ using ArmySystem;
 
 public class HexPathfindingController : MonoBehaviour, ITimeDependent
 {
+    [Header("Input Settings")]
+    public bool respondToMouseInput = true; // Set to false for enemy armies
+
     // References to required components
     public HexGrid hexGrid;
     private Camera mainCamera;
@@ -348,11 +351,12 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             TimeSpan remaining = movementEndTime - GameTimeManager.Instance.CurrentGameTime;
             remainingMovementTime = (float)remaining.TotalMinutes;
 
-            // Log the movement timer periodically
-            if (Time.frameCount % 30 == 0) // Every half second at 60 FPS
-            {
-                Debug.Log($"Movement time remaining: {remaining.TotalMinutes:F1} game minutes");
-            }
+            //// Log the movement timer periodically
+            //if (Time.frameCount % 30 == 0) // Every half second at 60 FPS
+            //{
+            //    Debug.Log($"Movement time remaining: {remaining.TotalMinutes:F1} game minutes");
+            //}
+            //VOI GASI CEVA MAI BUN
         }
     }
 
