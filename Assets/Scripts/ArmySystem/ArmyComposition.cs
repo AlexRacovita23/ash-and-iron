@@ -7,10 +7,10 @@ namespace ArmySystem
 {
     public enum SupplyLevel
     {
-        Starving = 0,    // 0.6x food requirement
-        Low = 1,         // 0.8x food requirement  
-        Normal = 2,      // 1.0x food requirement
-        WellSupplied = 3 // 1.2x food requirement
+        halfRations = 0,    // 0.6x food requirement
+        reducedRations = 1,         // 0.8x food requirement  
+        normalRations = 2,      // 1.0x food requirement
+        extraRations = 3 // 1.2x food requirement
     }
 
     public enum MovementState
@@ -24,6 +24,7 @@ namespace ArmySystem
     {
         public int armyID;
         public string armyName;
+        public Faction faction = Faction.NeutralKingdom; // Army's faction
         [System.NonSerialized] // Don't serialize HexCell reference
         public HexCell currentLocation;
         [System.NonSerialized] // Fix potential serialization issues
@@ -38,13 +39,14 @@ namespace ArmySystem
         public float fatigueChange = 5f; // 5/100 fatigue per hour
 
         public float totalFood = 1000f; // Army's food pool
-        public SupplyLevel currentSupplyLevel = SupplyLevel.Normal; //Used for food consumption, combat effectiveness, morale and health regen
-        public SupplyLevel pendingSupplyLevel = SupplyLevel.Normal;
+        public SupplyLevel currentSupplyLevel = SupplyLevel.normalRations; //Used for food consumption, combat effectiveness, morale and health regen
+        public SupplyLevel pendingSupplyLevel = SupplyLevel.normalRations;
         public DateTime supplyChangeDate;
         public bool isSupplyChangeInProgress = false;
         public int daysUntilSupplyChange = 0;
 
         public MovementState movementState = MovementState.Stationary;
+        public static event System.Action<Army> OnMovementStateChanged;
 
         // Battle history for morale calculations
         public int recentWins = 0;
@@ -54,14 +56,14 @@ namespace ArmySystem
         private const int BATTLE_HISTORY_DAYS = 30;
 
         // LOOKS FINE, NEED TO TEST
-        public void Initialize(string name, HexCell startingLocation, int startingHorses, float startingFood)
+        public void Initialize(string name, HexCell startingLocation, int startingHorses, float startingFood, Faction initFaction)
         {
             armyName = name;
             currentLocation = startingLocation;
             armyID = UnityEngine.Random.Range(1000, 9999);
             excessHorses = startingHorses;
             totalFood = startingFood;
-
+            faction = initFaction;
             if (GameTimeManager.Instance != null)
             {
                 GameTimeManager.Instance.RegisterTimeDependent(this);
@@ -123,10 +125,21 @@ namespace ArmySystem
         {
             switch (currentSupplyLevel)
             {
-                case SupplyLevel.Starving: return 0.6f;
-                case SupplyLevel.Low: return 0.8f;
-                case SupplyLevel.Normal: return 1.0f;
-                case SupplyLevel.WellSupplied: return 1.2f;
+                case SupplyLevel.halfRations: return 0.6f;
+                case SupplyLevel.reducedRations: return 0.8f;
+                case SupplyLevel.normalRations: return 1.0f;
+                case SupplyLevel.extraRations: return 1.2f;
+                default: return 1.0f;
+            }
+        }
+        public float GetPendingSupplyMultiplier()
+        {
+            switch (pendingSupplyLevel)
+            {
+                case SupplyLevel.halfRations: return 0.6f;
+                case SupplyLevel.reducedRations: return 0.8f;
+                case SupplyLevel.normalRations: return 1.0f;
+                case SupplyLevel.extraRations: return 1.2f;
                 default: return 1.0f;
             }
         }
@@ -134,7 +147,7 @@ namespace ArmySystem
         // LOOKS FINE, NEED TO TEST
         private void DistributeFood()
         {
-            float supplyMultiplier = GetSupplyMultiplier();
+            float supplyMultiplier = GetPendingSupplyMultiplier();
 
             // Get all troops sorted by priority (strongest first)
             var allTroops = units.SelectMany(u => u.troops)
@@ -225,6 +238,8 @@ namespace ArmySystem
             {
                 movementState = newState;
                 Debug.Log($"Army {armyName} movement state changed to: {movementState}");
+                // Trigger event to notify UI immediately
+                OnMovementStateChanged?.Invoke(this);
             }
         }
 
@@ -663,7 +678,6 @@ namespace ArmySystem
         public float defense;
         public float softAttack;
         public float hardAttack;
-        public float initiative = 1f;
 
         // Personal traits (for storytelling)
         public string personalTrait;
@@ -984,7 +998,7 @@ namespace ArmySystem
             //Ignore morale if soldier is dead or deserted
             if (status != TroopStatus.Active) return;
 
-            float expectedFood = GetBaseFoodRequirement() * parentArmy.GetSupplyMultiplier();
+            float expectedFood = GetBaseFoodRequirement() * parentArmy.GetPendingSupplyMultiplier();
             float foodRatio = expectedFood > 0 ? lastFoodReceived / expectedFood : 1f;
 
             if (foodRatio >= 1f)

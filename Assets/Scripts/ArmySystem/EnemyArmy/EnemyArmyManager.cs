@@ -220,6 +220,7 @@ public class EnemyArmyManager : MonoBehaviour
         // Setup pathfinding controller
         pathfindingController.hexGrid = hexGrid;
 
+
         // Generate army composition
         ArmyTemplate template = GetRandomTemplate();
         Army enemyArmy = ArmyTemplateGenerator.CreateArmyFromTemplate(template, spawnLocation);
@@ -228,6 +229,9 @@ public class EnemyArmyManager : MonoBehaviour
         string armyName = GetRandomArmyName();
         enemyArmy.armyName = armyName;
         enemyArmyObj.name = $"EnemyArmy_{armyName}";
+        // Assign faction - 70% chance to be enemy, 30% neutral
+        //enemyArmy.faction = Random.value < 0.7f ? Faction.EnemyKingdom : Faction.NeutralKingdom;
+        enemyArmy.faction = Faction.EnemyKingdom; // Always enemy for now
 
         // Initialize enemy controller
         enemyController.Initialize(enemyArmy, spawnLocation);

@@ -59,8 +59,7 @@ public class ArmyManager : MonoBehaviour
 
                 // Create a basic starting army for the player
                 playerArmy = new Army();
-                playerArmy.Initialize("Player's Warband", startingCell, 15, 10000); // Start with 15 horses
-
+                playerArmy.Initialize("Player's Warband", startingCell, 15, 10000, Faction.PlayerKingdom);
                 // Add a basic starting composition
                 playerArmy.AddUnit(TroopType.Knights, 3);
                 playerArmy.AddUnit(TroopType.MenAtArms, 8);
@@ -219,7 +218,7 @@ public static class ArmyTemplateGenerator
     {
         Army army = new Army();
         int horseCount = Random.Range(template.minHorses, template.maxHorses + 1);
-        army.Initialize(template.templateName, location, horseCount, 10000);
+        army.Initialize(template.templateName, location, horseCount, 10000, Faction.NeutralKingdom);
 
         foreach (var unitComp in template.units)
         {

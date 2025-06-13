@@ -280,7 +280,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         isWaitingForMovementTime = true;
         isMoving = false;
 
-        Debug.Log($"Army marching to {targetCell.coordinates}. Duration: {movementMinutes} minutes. Will arrive at {movementEndTime:HH:mm}");
+        //Debug.Log($"Army marching to {targetCell.coordinates}. Duration: {movementMinutes} minutes. Will arrive at {movementEndTime:HH:mm}");
     }
 
     float CalculateAdjustedMovementTime(HexCell targetCell)
@@ -309,7 +309,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             if (playerArmy != null)
             {
                 playerArmy.SetMovementState(MovementState.Stationary);
-                Debug.Log("Army has stopped marching and is now stationary");
             }
         }
     }
@@ -549,6 +548,13 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         if (ArmyManager.Instance != null)
         {
             ArmyManager.Instance.OnPlayerMoved(newCell);
+
+            // Notify BattleManager of location change
+            var playerArmy = ArmyManager.Instance.GetPlayerArmy();
+            if (playerArmy != null && BattleManager.Instance != null)
+            {
+                BattleManager.Instance.RegisterArmyLocation(playerArmy, newCell);
+            }
         }
         AddMovementEffectsToArmy(newCell);
     }

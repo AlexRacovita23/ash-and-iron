@@ -187,7 +187,6 @@ public class GameTimeManager : MonoBehaviour
         {
             currentSpeedLevel = newLevel;
             OnSpeedChanged?.Invoke(currentSpeedLevel);
-            Debug.Log($"Speed changed to {currentSpeedLevel}x");
         }
     }
 

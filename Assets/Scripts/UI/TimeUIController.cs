@@ -2,6 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System;
+using System.Globalization;
+using System.Threading;
 
 public class TimeUIController : MonoBehaviour
 {
@@ -19,6 +21,16 @@ public class TimeUIController : MonoBehaviour
     [SerializeField] private Button nextSpeedButton;
     [SerializeField] private Button prevSpeedButton;
 
+    private void Awake()
+    {
+        CultureInfo englishCulture = new CultureInfo("en-GB");
+        Thread.CurrentThread.CurrentCulture = englishCulture;
+        Thread.CurrentThread.CurrentUICulture = englishCulture;
+
+        // Optional: Ensure number formatting uses periods for decimals
+        CultureInfo.DefaultThreadCurrentCulture = englishCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = englishCulture;
+    }
     void Start()
     {
         // Subscribe to time events

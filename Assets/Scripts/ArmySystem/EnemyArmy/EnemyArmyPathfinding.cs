@@ -75,18 +75,6 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
         }
     }
 
-    public void Initialize(Army army)
-    {
-        controlledArmy = army;
-
-        if (controlledArmy != null && controlledArmy.currentLocation != null)
-        {
-            currentCell = controlledArmy.currentLocation;
-            SnapToCell(currentCell);
-            RevealCellsAroundPosition(currentCell);
-        }
-    }
-
     void FindInitialArmyCell()
     {
         currentCell = hexGrid.GetCellAtWorldPosition(transform.position);
@@ -456,17 +444,22 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
 
     private void OnMovedToNewCell(HexCell newCell)
     {
-        // Update army location
-        if (controlledArmy != null)
-        {
-            controlledArmy.currentLocation = newCell;
-        }
-
-        // Notify the army controller
+        // Update army location and notify the army controller
         EnemyArmyController armyController = GetComponent<EnemyArmyController>();
         if (armyController != null)
         {
+            controlledArmy = armyController?.enemyArmy;
             armyController.OnMovedToNewCell(newCell);
+        }
+        if (controlledArmy != null)
+        {
+            controlledArmy.currentLocation = newCell;
+
+            // Notify BattleManager of location change
+            if (BattleManager.Instance != null)
+            {
+                BattleManager.Instance.RegisterArmyLocation(controlledArmy, newCell);
+            }
         }
 
         AddMovementEffectsToArmy(newCell);
