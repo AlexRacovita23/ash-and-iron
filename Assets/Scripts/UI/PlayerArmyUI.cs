@@ -459,11 +459,28 @@ public class PlayerArmyUI : MonoBehaviour
             GameObject buttonObj = Instantiate(individualTroopButtonPrefab, troopsListParent);
             individualTroopButtons.Add(buttonObj);
 
+            // Setup RectTransform to fill parent width
+            //RectTransform buttonRect = buttonObj.GetComponent<RectTransform>();
+            //if (buttonRect != null)
+            //{
+            //    // Set anchors to stretch horizontally (left and right anchors at 0 and 1)
+            //    buttonRect.anchorMin = new Vector2(0f, 0.5f);
+            //    buttonRect.anchorMax = new Vector2(1f, 0.5f);
+
+            //    // Set the size - width will be controlled by anchors, height is fixed
+            //    buttonRect.sizeDelta = new Vector2(0f, 25f); // Width 0 because it's stretched by anchors
+
+            //    // Center vertically and reset horizontal offset
+            //    buttonRect.anchoredPosition = new Vector2(0f, buttonRect.anchoredPosition.y);
+            //}
+
             // Setup button text
             TextMeshProUGUI buttonText = buttonObj.GetComponentInChildren<TextMeshProUGUI>();
             if (buttonText)
             {
                 buttonText.text = $"{GetTroopTypeName(troop.troopType)} - {troop.troopName}";
+                //buttonText.fontSize = 12; // Smaller font
+                //buttonText.alignment = TextAlignmentOptions.MidlineLeft;
             }
 
             // Setup button click
