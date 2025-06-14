@@ -27,11 +27,6 @@ public class BattleUI : MonoBehaviour
     public ScrollRect battleLogScrollRect;
     public TextMeshProUGUI battleLogText;
 
-    [Header("Detailed Army Info")]
-    public GameObject detailedInfoPanel;
-    public TextMeshProUGUI detailedInfoText;
-    public Button closeDetailsButton;
-
     private Battle currentBattle;
     private BattleArmy playerBattleArmy;
     private BattleArmy enemyBattleArmy;
@@ -55,14 +50,7 @@ public class BattleUI : MonoBehaviour
 
     void Start()
     {
-        SetupButtons();
         HideBattlePanel();
-    }
-
-    void SetupButtons()
-    {
-        if (closeDetailsButton)
-            closeDetailsButton.onClick.AddListener(() => detailedInfoPanel.SetActive(false));
     }
 
     public void ShowBattle(Battle battle)
@@ -416,60 +404,9 @@ public class BattleUI : MonoBehaviour
         }
     }
 
-    void ShowArmyDetails(BattleArmy army)
-    {
-        if (army == null || detailedInfoPanel == null) return;
-
-        detailedInfoPanel.SetActive(true);
-
-        string details = $"<b>{army.originalArmy.armyName}</b>\n\n";
-
-        details += "<b>Infantry:</b>\n";
-        var infantry = army.battleUnits.Where(u => u.category == TroopCategory.Infantry);
-        foreach (var unit in infantry)
-        {
-            int active = unit.battleTroops.Count(t => t.combatState == CombatState.InCombat);
-            int retreating = unit.battleTroops.Count(t => t.combatState == CombatState.Retreating);
-            int fled = unit.battleTroops.Count(t => t.combatState == CombatState.Fled);
-            details += $"  {unit.originalUnit.unitName}: {active} active";
-            if (retreating > 0) details += $", {retreating} retreating";
-            if (fled > 0) details += $", {fled} fled";
-            details += "\n";
-        }
-
-        details += "\n<b>Cavalry:</b>\n";
-        var cavalry = army.battleUnits.Where(u => u.category == TroopCategory.Cavalry);
-        foreach (var unit in cavalry)
-        {
-            int active = unit.battleTroops.Count(t => t.combatState == CombatState.InCombat);
-            int retreating = unit.battleTroops.Count(t => t.combatState == CombatState.Retreating);
-            int fled = unit.battleTroops.Count(t => t.combatState == CombatState.Fled);
-            details += $"  {unit.originalUnit.unitName}: {active} active";
-            if (retreating > 0) details += $", {retreating} retreating";
-            if (fled > 0) details += $", {fled} fled";
-            details += "\n";
-        }
-
-        details += "\n<b>Skirmishers:</b>\n";
-        var skirmishers = army.battleUnits.Where(u => u.category == TroopCategory.Skirmisher);
-        foreach (var unit in skirmishers)
-        {
-            int active = unit.battleTroops.Count(t => t.combatState == CombatState.InCombat);
-            int retreating = unit.battleTroops.Count(t => t.combatState == CombatState.Retreating);
-            int fled = unit.battleTroops.Count(t => t.combatState == CombatState.Fled);
-            details += $"  {unit.originalUnit.unitName}: {active} active";
-            if (retreating > 0) details += $", {retreating} retreating";
-            if (fled > 0) details += $", {fled} fled";
-            details += "\n";
-        }
-
-        detailedInfoText.text = details;
-    }
-
     public void HideBattlePanel()
     {
         if (battlePanel) battlePanel.SetActive(false);
-        if (detailedInfoPanel) detailedInfoPanel.SetActive(false);
         currentBattle = null;
     }
 }

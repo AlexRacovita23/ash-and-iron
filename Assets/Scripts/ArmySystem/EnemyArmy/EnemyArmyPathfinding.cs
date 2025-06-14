@@ -55,6 +55,23 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
 
         FindInitialArmyCell();
         RevealCellsAroundPosition(currentCell);
+        // Update army location and notify the army controller
+        EnemyArmyController armyController = GetComponent<EnemyArmyController>();
+        if (armyController != null)
+        {
+            controlledArmy = armyController?.enemyArmy;
+            armyController.OnMovedToNewCell(currentCell);
+        }
+        if (controlledArmy != null)
+        {
+            controlledArmy.currentLocation = currentCell;
+
+            // Notify BattleManager of location change
+            if (BattleManager.Instance != null)
+            {
+                BattleManager.Instance.RegisterArmyLocation(controlledArmy, currentCell);
+            }
+        }
     }
 
     void OnDestroy()
