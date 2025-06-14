@@ -9,28 +9,45 @@ public class BattleUI : MonoBehaviour
 {
     [Header("Main Battle Panel")]
     public GameObject battlePanel;
-    public TextMeshProUGUI battleTitleText;
+    public TextMeshProUGUI battleTitleText; // BattleName in hierarchy
 
-    [Header("Army Summary Panels")]
+    [Header("Army Summary Components")]
+    public ScrollRect playerArmySummaryScrollView;
     public TextMeshProUGUI playerArmySummaryText;
+    public ScrollRect enemyArmySummaryScrollView;
     public TextMeshProUGUI enemyArmySummaryText;
 
-    [Header("Tactic History")]
-    public Transform playerTacticHistoryParent;
-    public Transform enemyTacticHistoryParent;
-    public GameObject tacticHistoryItemPrefab;
-
-    [Header("Tactic Selection")]
-    public GameObject tacticButtonsPanel;
-
     [Header("Battle Log")]
-    public ScrollRect battleLogScrollRect;
+    public ScrollRect battleLogScrollView;
     public TextMeshProUGUI battleLogText;
+
+    [Header("Tactic History")]
+    public ScrollRect playerTacticsHistoryScrollView;
+    public TextMeshProUGUI playerTacticsHistoryText;
+    public ScrollRect enemyTacticsHistoryScrollView;
+    public TextMeshProUGUI enemyTacticsHistoryText;
+
+    [Header("Player Tactic Selection")]
+    public ScrollRect playerNextTacticsScrollView;
+    public Transform playerNextTacticsContent; // Content object inside the scroll view
+    public GameObject tacticButtonPrefab; // Prefab for tactic buttons
+
+    [Header("Tactic Button Customization")]
+    public Color availableTacticColor = Color.white;
+    public Color disabledTacticTextColor = Color.gray;
+    public float buttonHeight = 40f;
+    public float buttonSpacing = 5f;
 
     private Battle currentBattle;
     private BattleArmy playerBattleArmy;
     private BattleArmy enemyBattleArmy;
     private bool isPlayerInitiator;
+
+    // Store created tactic buttons for cleanup
+    private List<GameObject> tacticButtons = new List<GameObject>();
+
+    // Store initial tactics available at battle start
+    private List<BattleTactic> initialAvailableTactics = new List<BattleTactic>();
 
     private Dictionary<BattleTactic, string> tacticDescriptions = new Dictionary<BattleTactic, string>
     {
@@ -64,18 +81,24 @@ public class BattleUI : MonoBehaviour
         {
             playerBattleArmy = battle.initiator;
             enemyBattleArmy = battle.defender;
+            isPlayerInitiator = true;
         }
         else
         {
             playerBattleArmy = battle.defender;
             enemyBattleArmy = battle.initiator;
-            isPlayerInitiator = battle.initiator == battle.defender;
+            isPlayerInitiator = false;
         }
 
-        battleTitleText.text = $"Battle of {battle.battleLocation.coordinates}";
+        if (battleTitleText != null)
+            battleTitleText.text = $"Battle of {battle.battleLocation.coordinates}";
+
+        // Store initial tactics available at battle start
+        initialAvailableTactics = GetAvailableTactics(playerBattleArmy);
 
         UpdateBattleDisplay();
         UpdateBattleLog();
+        UpdateTacticHistory();
     }
 
     public void UpdateBattleDisplay()
@@ -90,18 +113,23 @@ public class BattleUI : MonoBehaviour
         bool canSelectTactic = (isPlayerInitiator && !playerBattleArmy.hasSelectedTactic) ||
                              (!isPlayerInitiator && enemyBattleArmy.hasSelectedTactic && !playerBattleArmy.hasSelectedTactic);
 
-        tacticButtonsPanel.SetActive(canSelectTactic);
-
         if (canSelectTactic)
         {
             UpdateTacticButtons();
         }
+        else
+        {
+            ClearTacticButtons();
+        }
 
         UpdateBattleLog();
+        UpdateTacticHistory();
     }
 
     void UpdateArmySummary(BattleArmy army, TextMeshProUGUI summaryText)
     {
+        if (summaryText == null) return;
+
         string summary = $"<b>{army.originalArmy.armyName}</b>\n\n";
 
         // Force size estimate
@@ -206,21 +234,57 @@ public class BattleUI : MonoBehaviour
 
     void UpdateTacticButtons()
     {
-        if (playerBattleArmy == null || tacticButtonsPanel == null) return;
-
-        // Clear existing buttons
-        foreach (Transform child in tacticButtonsPanel.transform)
+        if (playerBattleArmy == null || playerNextTacticsContent == null || tacticButtonPrefab == null)
         {
-            Destroy(child.gameObject);
+            Debug.LogWarning("Missing references for tactic buttons");
+            return;
         }
 
-        // Get available tactics
-        var availableTactics = GetAvailableTactics(playerBattleArmy);
+        // Clear existing buttons
+        ClearTacticButtons();
 
-        // Create buttons
-        foreach (var tactic in availableTactics)
+        // Get initial tactics (what was available at start) and current availability
+        var initialTactics = GetInitialAvailableTactics(playerBattleArmy);
+        var currentlyAvailableTactics = GetAvailableTactics(playerBattleArmy);
+
+        // Create buttons only for tactics that were initially available
+        float yPosition = 0f;
+        foreach (var tactic in initialTactics)
         {
-            CreateTacticButton(tactic);
+            bool isCurrentlyAvailable = currentlyAvailableTactics.Contains(tactic);
+            CreateTacticButton(tactic, yPosition, isCurrentlyAvailable);
+            yPosition -= (buttonHeight + buttonSpacing);
+        }
+
+        // Update content size
+        if (playerNextTacticsContent.GetComponent<RectTransform>() != null)
+        {
+            RectTransform contentRect = playerNextTacticsContent.GetComponent<RectTransform>();
+            float totalHeight = initialTactics.Count * (buttonHeight + buttonSpacing);
+            contentRect.sizeDelta = new Vector2(contentRect.sizeDelta.x, totalHeight);
+        }
+    }
+
+    void ClearTacticButtons()
+    {
+        foreach (GameObject button in tacticButtons)
+        {
+            if (button != null)
+                Destroy(button);
+        }
+        tacticButtons.Clear();
+    }
+
+    List<BattleTactic> GetInitialAvailableTactics(BattleArmy army)
+    {
+        // Return stored initial tactics, or calculate them if not yet stored
+        if (initialAvailableTactics.Count > 0)
+        {
+            return new List<BattleTactic>(initialAvailableTactics);
+        }
+        else
+        {
+            return GetAvailableTactics(army);
         }
     }
 
@@ -261,33 +325,47 @@ public class BattleUI : MonoBehaviour
         return tactics;
     }
 
-    void CreateTacticButton(BattleTactic tactic)
+    void CreateTacticButton(BattleTactic tactic, float yPosition, bool isAvailable = true)
     {
-        GameObject buttonObj = new GameObject($"TacticButton_{tactic}");
-        buttonObj.transform.SetParent(tacticButtonsPanel.transform, false);
+        GameObject buttonObj = Instantiate(tacticButtonPrefab, playerNextTacticsContent);
+        tacticButtons.Add(buttonObj);
 
-        Button button = buttonObj.AddComponent<Button>();
-        Image buttonImage = buttonObj.AddComponent<Image>();
-        buttonImage.color = Color.white;
+        // Setup button text
+        TextMeshProUGUI buttonText = buttonObj.GetComponentInChildren<TextMeshProUGUI>();
+        if (buttonText != null)
+        {
+            string tacticName = GetTacticDisplayName(tactic);
+            buttonText.text = tacticName;
+            buttonText.color = Color.black; // Or whatever your normal text color is
+        }
 
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(buttonObj.transform, false);
-        TextMeshProUGUI buttonText = textObj.AddComponent<TextMeshProUGUI>();
-        buttonText.text = GetTacticDisplayName(tactic);
-        buttonText.color = Color.black;
-        buttonText.alignment = TextAlignmentOptions.Center;
-        buttonText.fontSize = 14;
+        // Setup button component
+        Button button = buttonObj.GetComponent<Button>();
+        if (button != null)
+        {
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => SelectTactic(tactic));
+            button.interactable = true;
 
-        RectTransform buttonRect = buttonObj.GetComponent<RectTransform>();
-        buttonRect.sizeDelta = new Vector2(200, 30);
+            // Set available color
+            ColorBlock colors = button.colors;
+            colors.normalColor = availableTacticColor;
+            colors.highlightedColor = Color.Lerp(availableTacticColor, Color.white, 0.1f);
+            colors.pressedColor = Color.Lerp(availableTacticColor, Color.black, 0.1f);
+            button.colors = colors;         
+        }
 
-        RectTransform textRect = textObj.GetComponent<RectTransform>();
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.sizeDelta = Vector2.zero;
-        textRect.anchoredPosition = Vector2.zero;
-
-        button.onClick.AddListener(() => SelectTactic(tactic));
+    //Optional: Add tooltip component for descriptions
+        //TacticTooltip tooltip = buttonObj.GetComponent<TacticTooltip>();
+        //if (tooltip != null)
+        //{
+        //    string description = tacticDescriptions.ContainsKey(tactic) ? tacticDescriptions[tactic] : "";
+        //    if (!isAvailable)
+        //    {
+        //        description += "\n\nThis tactic is no longer available because the required units have fled or been defeated.";
+        //    }
+        //    tooltip.SetTooltipText(description);
+        //}
     }
 
     string GetTacticDisplayName(BattleTactic tactic)
@@ -317,10 +395,43 @@ public class BattleUI : MonoBehaviour
         var recentLogs = currentBattle.battleLog.TakeLast(20);
         battleLogText.text = string.Join("\n", recentLogs);
 
-        if (battleLogScrollRect != null)
+        if (battleLogScrollView != null)
         {
             Canvas.ForceUpdateCanvases();
-            battleLogScrollRect.verticalNormalizedPosition = 0f;
+            battleLogScrollView.verticalNormalizedPosition = 0f;
+        }
+    }
+
+    void UpdateTacticHistory()
+    {
+        if (currentBattle == null) return;
+
+        // Update player tactic history
+        if (playerTacticsHistoryText != null)
+        {
+            string playerHistory = "";
+            for (int i = 0; i <= currentBattle.currentPhase && i < 10; i++) // Show last 10 phases
+            {
+                if (i > 0) // Don't show phase 0
+                {
+                    playerHistory += $"Phase {i}: {GetTacticDisplayName(BattleTactic.Hold)}\n"; // You'll need to store actual tactic history
+                }
+            }
+            playerTacticsHistoryText.text = playerHistory;
+        }
+
+        // Update enemy tactic history
+        if (enemyTacticsHistoryText != null)
+        {
+            string enemyHistory = "";
+            for (int i = 0; i <= currentBattle.currentPhase && i < 10; i++) // Show last 10 phases
+            {
+                if (i > 0) // Don't show phase 0
+                {
+                    enemyHistory += $"Phase {i}: {GetTacticDisplayName(BattleTactic.Hold)}\n"; // You'll need to store actual tactic history
+                }
+            }
+            enemyTacticsHistoryText.text = enemyHistory;
         }
     }
 
@@ -329,7 +440,13 @@ public class BattleUI : MonoBehaviour
         if (currentBattle == null || !currentBattle.isActive) return;
 
         BattleManager.Instance.SelectTacticForCurrentBattle(playerBattleArmy, tactic);
-        AddTacticToHistory(playerTacticHistoryParent, tactic);
+
+        // Clear tactic buttons after selection
+        ClearTacticButtons();
+
+        // Add selected tactic to history display immediately
+        UpdateTacticHistory();
+
         UpdateBattleDisplay();
 
         // If enemy hasn't selected yet, have AI select
@@ -388,25 +505,68 @@ public class BattleUI : MonoBehaviour
         }
 
         BattleManager.Instance.SelectTacticForCurrentBattle(enemyBattleArmy, selectedTactic);
-        AddTacticToHistory(enemyTacticHistoryParent, selectedTactic);
-    }
-
-    void AddTacticToHistory(Transform parent, BattleTactic tactic)
-    {
-        if (tacticHistoryItemPrefab == null || parent == null) return;
-
-        var historyItem = Instantiate(tacticHistoryItemPrefab, parent);
-        var text = historyItem.GetComponent<TextMeshProUGUI>();
-        if (text != null)
-        {
-            text.text = $"Phase {currentBattle.currentPhase + 1}: {GetTacticDisplayName(tactic)}";
-            text.fontSize = 12;
-        }
     }
 
     public void HideBattlePanel()
     {
         if (battlePanel) battlePanel.SetActive(false);
+        ClearTacticButtons();
         currentBattle = null;
+
+        // Clear stored initial tactics for next battle
+        initialAvailableTactics.Clear();
+    }
+
+    void OnDestroy()
+    {
+        ClearTacticButtons();
+    }
+}
+
+// Optional: Tooltip component for tactic buttons
+public class TacticTooltip : MonoBehaviour
+{
+    [Header("Tooltip Settings")]
+    public GameObject tooltipPanel;
+    public TextMeshProUGUI tooltipText;
+    public float showDelay = 0.5f;
+
+    private string tooltipContent = "";
+    private Coroutine showTooltipCoroutine;
+
+    public void SetTooltipText(string text)
+    {
+        tooltipContent = text;
+    }
+
+    public void OnPointerEnter()
+    {
+        if (!string.IsNullOrEmpty(tooltipContent))
+        {
+            showTooltipCoroutine = StartCoroutine(ShowTooltipAfterDelay());
+        }
+    }
+
+    public void OnPointerExit()
+    {
+        if (showTooltipCoroutine != null)
+        {
+            StopCoroutine(showTooltipCoroutine);
+            showTooltipCoroutine = null;
+        }
+
+        if (tooltipPanel != null)
+            tooltipPanel.SetActive(false);
+    }
+
+    private System.Collections.IEnumerator ShowTooltipAfterDelay()
+    {
+        yield return new WaitForSeconds(showDelay);
+
+        if (tooltipPanel != null && tooltipText != null)
+        {
+            tooltipText.text = tooltipContent;
+            tooltipPanel.SetActive(true);
+        }
     }
 }

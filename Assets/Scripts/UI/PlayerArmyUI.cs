@@ -469,7 +469,7 @@ public class PlayerArmyUI : MonoBehaviour
 
             // Setup button click
             Button button = buttonObj.GetComponent<Button>();
-            if (button)
+            if (button != null)
             {
                 Troop capturedTroop = troop; // Capture for closure
                 button.onClick.AddListener(() => ShowIndividualTroopDetails(capturedTroop));
