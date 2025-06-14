@@ -45,11 +45,7 @@ public class PlayerArmyUI : MonoBehaviour
     public Transform troopsListParent; // Parent for individual troop buttons
     public GameObject individualTroopButtonPrefab; // Button prefab for individual troops
     public Button closeAllTroopsButton;
-
-    [Header("Troop Detail Panel")]
-    public GameObject troopDetailPanel; // Sidepanel for individual troop details
-    public TextMeshProUGUI troopDetailText;
-    public Button closeTroopDetailButton;
+    public TextMeshProUGUI troopDetailText; // Add this for the detail text in same panel
 
     [Header("Controls")]
     public KeyCode togglePanelKey = KeyCode.Tab;
@@ -66,7 +62,6 @@ public class PlayerArmyUI : MonoBehaviour
         // Hide panels initially
         if (mainPanel) mainPanel.SetActive(false);
         if (allTroopsPanel) allTroopsPanel.SetActive(false);
-        if (troopDetailPanel) troopDetailPanel.SetActive(false);
 
         // Update display regularly
         InvokeRepeating(nameof(UpdateDisplay), 1f, 1f);
@@ -102,9 +97,6 @@ public class PlayerArmyUI : MonoBehaviour
         // Close panels buttons
         if (closeAllTroopsButton)
             closeAllTroopsButton.onClick.AddListener(() => allTroopsPanel.SetActive(false));
-
-        if (closeTroopDetailButton)
-            closeTroopDetailButton.onClick.AddListener(() => troopDetailPanel.SetActive(false));
     }
 
     void Update()
@@ -139,6 +131,13 @@ public class PlayerArmyUI : MonoBehaviour
             if (!isActive)
             {
                 UpdateDisplay();
+                // Always close troops panel when opening main panel
+                if (allTroopsPanel) allTroopsPanel.SetActive(false);
+            }
+            else
+            {
+                // Close troops panel when closing main panel
+                if (allTroopsPanel) allTroopsPanel.SetActive(false);
             }
         }
     }
@@ -443,6 +442,8 @@ public class PlayerArmyUI : MonoBehaviour
     {
         if (allTroopsPanel == null || troopsListParent == null || individualTroopButtonPrefab == null) return;
 
+        if (troopDetailText) troopDetailText.text = "Select a troop to view details";
+
         // Clear existing buttons
         foreach (GameObject button in individualTroopButtons)
         {
@@ -459,28 +460,11 @@ public class PlayerArmyUI : MonoBehaviour
             GameObject buttonObj = Instantiate(individualTroopButtonPrefab, troopsListParent);
             individualTroopButtons.Add(buttonObj);
 
-            // Setup RectTransform to fill parent width
-            //RectTransform buttonRect = buttonObj.GetComponent<RectTransform>();
-            //if (buttonRect != null)
-            //{
-            //    // Set anchors to stretch horizontally (left and right anchors at 0 and 1)
-            //    buttonRect.anchorMin = new Vector2(0f, 0.5f);
-            //    buttonRect.anchorMax = new Vector2(1f, 0.5f);
-
-            //    // Set the size - width will be controlled by anchors, height is fixed
-            //    buttonRect.sizeDelta = new Vector2(0f, 25f); // Width 0 because it's stretched by anchors
-
-            //    // Center vertically and reset horizontal offset
-            //    buttonRect.anchoredPosition = new Vector2(0f, buttonRect.anchoredPosition.y);
-            //}
-
             // Setup button text
             TextMeshProUGUI buttonText = buttonObj.GetComponentInChildren<TextMeshProUGUI>();
             if (buttonText)
             {
                 buttonText.text = $"{GetTroopTypeName(troop.troopType)} - {troop.troopName}";
-                //buttonText.fontSize = 12; // Smaller font
-                //buttonText.alignment = TextAlignmentOptions.MidlineLeft;
             }
 
             // Setup button click
@@ -497,8 +481,6 @@ public class PlayerArmyUI : MonoBehaviour
 
     void ShowIndividualTroopDetails(Troop troop)
     {
-        if (troopDetailPanel == null || troopDetailText == null) return;
-
         string detailText = $"<b>{troop.troopName}</b>\n\n";
 
         // Basic Info
@@ -564,7 +546,6 @@ public class PlayerArmyUI : MonoBehaviour
         detailText += $"Base Food Requirement: {troop.GetBaseFoodRequirement():F1}\n";
 
         troopDetailText.text = detailText;
-        troopDetailPanel.SetActive(true);
     }
 
     void UpdateSupplyDisplay()
