@@ -166,6 +166,12 @@ public class BattleManager : MonoBehaviour, ITimeDependent
                     if (battle == currentViewedBattle && battleUI != null)
                     {
                         battleUI.UpdateBattleDisplay();
+
+                        // PAUSE TIME again for player to select new tactics
+                        if (GameTimeManager.Instance != null && battle.isActive)
+                        {
+                            GameTimeManager.Instance.Pause();
+                        }
                     }
 
                     // Remove finished battles
@@ -224,6 +230,39 @@ public class BattleManager : MonoBehaviour, ITimeDependent
 
     private void StartBattle(Army army1, Army army2, HexCell location)
     {
+        // Stop any ongoing movements at current position
+        if (army1 == ArmyManager.Instance.GetPlayerArmy())
+        {
+            var playerPathfinding = ArmyManager.Instance.playerCharacter?.GetComponent<HexPathfindingController>();
+            playerPathfinding?.StopMovementForBattle();
+        }
+        else
+        {
+            // Find enemy army GameObject and stop movement
+            var enemyObj = EnemyArmyManager.Instance?.GetEnemyArmyGameObject(army1);
+            if (enemyObj != null)
+            {
+                var enemyPathfinding = enemyObj.GetComponent<EnemyPathfindingController>();
+                enemyPathfinding?.StopMovementForBattle();
+            }
+        }
+
+        if (army2 == ArmyManager.Instance.GetPlayerArmy())
+        {
+            var playerPathfinding = ArmyManager.Instance.playerCharacter?.GetComponent<HexPathfindingController>();
+            playerPathfinding?.StopMovementForBattle();
+        }
+        else
+        {
+            // Find enemy army GameObject and stop movement
+            var enemyObj = EnemyArmyManager.Instance?.GetEnemyArmyGameObject(army2);
+            if (enemyObj != null)
+            {
+                var enemyPathfinding = enemyObj.GetComponent<EnemyPathfindingController>();
+                enemyPathfinding?.StopMovementForBattle();
+            }
+        }
+
         // Determine initiator (for now, random)
         Army initiator = UnityEngine.Random.value > 0.5f ? army1 : army2;
         Army defender = initiator == army1 ? army2 : army1;
@@ -233,14 +272,17 @@ public class BattleManager : MonoBehaviour, ITimeDependent
 
         Debug.Log($"Battle started between {army1.armyName} and {army2.armyName} at {location.coordinates}!");
 
-        // Set movement state to stationary during battle
-        army1.SetMovementState(MovementState.Stationary);
-        army2.SetMovementState(MovementState.Stationary);
-
         // Open battle UI if player is involved
         if (army1 == ArmyManager.Instance.GetPlayerArmy() || army2 == ArmyManager.Instance.GetPlayerArmy())
         {
             ShowBattleUI(battle);
+
+            // PAUSE TIME when player battle starts
+            if (GameTimeManager.Instance != null)
+            {
+                GameTimeManager.Instance.SetPlayerBattleState(true);
+                GameTimeManager.Instance.Pause();
+            }
         }
     }
 
@@ -257,7 +299,6 @@ public class BattleManager : MonoBehaviour, ITimeDependent
         if (battle.initiator.GetActiveTroopCount() == 0 || ShouldArmyRetreat(battle.initiator))
         {
             RemoveArmyFromLocation(army1);
-            // The retreat movement is handled in Battle.ApplyBattleResults()
         }
 
         if (battle.defender.GetActiveTroopCount() == 0 || ShouldArmyRetreat(battle.defender))
@@ -274,6 +315,13 @@ public class BattleManager : MonoBehaviour, ITimeDependent
             if (battleUI != null)
                 battleUI.HideBattlePanel();
             currentViewedBattle = null;
+
+            // RESUME TIME when battle ends
+            if (GameTimeManager.Instance != null)
+            {
+                GameTimeManager.Instance.SetPlayerBattleState(false);
+                GameTimeManager.Instance.Resume();
+            }
         }
     }
 
@@ -291,7 +339,6 @@ public class BattleManager : MonoBehaviour, ITimeDependent
     public void OnPause() { }
     public void OnResume() { }
 
-    // Public methods for UI
     public void SelectTacticForCurrentBattle(BattleArmy army, BattleTactic tactic)
     {
         if (currentViewedBattle != null && currentViewedBattle.isActive)
@@ -299,6 +346,19 @@ public class BattleManager : MonoBehaviour, ITimeDependent
             army.currentTactic = tactic;
             army.hasSelectedTactic = true;
             Debug.Log($"{army.originalArmy.armyName} selected tactic: {tactic}");
+
+            // Check if both armies have selected tactics (or if it's AI turn)
+            bool bothSelected = currentViewedBattle.initiator.hasSelectedTactic &&
+                               currentViewedBattle.defender.hasSelectedTactic;
+
+            if (bothSelected)
+            {
+                // RESUME TIME for 30 minutes when both have selected
+                if (GameTimeManager.Instance != null)
+                {
+                    GameTimeManager.Instance.Resume();
+                }
+            }
         }
     }
 

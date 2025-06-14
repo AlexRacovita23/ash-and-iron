@@ -86,7 +86,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
     void Update()
     {
-        if (Input.GetMouseButtonDown(1) && !isMoving && !isWaitingForMovementTime)
+        if (Input.GetMouseButtonDown(1))
         {
             HandleMovementSelection();
         }
@@ -142,6 +142,25 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
     void HandleMovementSelection()
     {
+        Army playerArmy = ArmyManager.Instance.GetPlayerArmy();
+        if (playerArmy == null)
+        {
+            Debug.LogError("Player army not found! Can't move");
+            return;
+        }
+            // Check if army is in battle
+            if (BattleManager.Instance != null && playerArmy != null)
+        {
+            var battles = BattleManager.Instance.GetAllBattles();
+            bool inBattle = battles.Any(b => b.initiator.originalArmy == playerArmy ||
+                                             b.defender.originalArmy == playerArmy);
+            if (inBattle)
+            {
+                Debug.Log("Cannot move while in battle!");
+                return;
+            }
+        }
+
         // Check if army can move
         if (!CanArmyMove())
             return;
@@ -153,24 +172,29 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
 
         if (targetCell != null && targetCell.isWalkable)
         {
+            // Check if clicking on current cell
+            if (targetCell == currentCell)
+            {
+                // Cancel all movement
+                CancelAllMovement();
+                Debug.Log("Movement cancelled - clicked on current position");
+                return;
+            }
+
             if (!revealedCells.Contains(targetCell))
             {
                 Debug.Log("Target cell is not revealed yet!");
+                // Cancel current movement if any
+                CancelAllMovement();
                 return;
             }
-
-            if (targetCell == currentCell)
-            {
-                Debug.Log("Already at target cell!");
-                return;
-            }
-
-            ClearPathVisualization();
 
             List<HexCell> path = FindPath(currentCell, targetCell);
 
             if (path != null && path.Count > 0)
             {
+                // Clear any existing movement only after confirming new path is valid
+                CancelCurrentMovement();
                 // Calculate total movement time with army condition modifiers
                 float totalMovementMinutes = 0f;
                 foreach (var cell in path)
@@ -197,12 +221,74 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             else
             {
                 Debug.Log("No path found to target cell!");
+                // Cancel current movement if path cannot be found
+                CancelAllMovement();
             }
         }
         else if (targetCell != null && !targetCell.isWalkable)
         {
             Debug.Log("Target cell is not walkable!");
+            // Cancel current movement
+            CancelAllMovement();
         }
+    }
+    void CancelAllMovement()
+    {
+        // Clear movement queue
+        movementPath.Clear();
+
+        // Stop any ongoing movement
+        isMoving = false;
+        isWaitingForMovementTime = false;
+        visualMovementTimer = 0f;
+
+        // Clear path visualization
+        ClearPathVisualization();
+
+        // Set army to stationary
+        OnMovementPathCompleted();
+
+        Debug.Log("All movement cancelled");
+    }
+
+    // Add new method to cancel current movement but allow new path
+    void CancelCurrentMovement()
+    {
+        // Clear movement queue
+        movementPath.Clear();
+
+        // Stop any ongoing movement
+        isMoving = false;
+        isWaitingForMovementTime = false;
+        visualMovementTimer = 0f;
+
+        // Clear path visualization
+        ClearPathVisualization();
+    }
+
+    public void StopMovementForBattle()
+    {
+        if (!isMoving && !isWaitingForMovementTime && movementPath.Count == 0)
+            return;
+
+        Debug.Log("Stopping all movement due to battle");
+
+        // Clear ALL future movement
+        movementPath.Clear();
+
+        // Stop any ongoing movement where we are
+        isMoving = false;
+        isWaitingForMovementTime = false;
+        visualMovementTimer = 0f;
+        currentTargetCell = null;
+
+        // Clear visualization
+        ClearPathVisualization();
+
+        // Set army to stationary
+        OnMovementPathCompleted();
+
+        Debug.Log($"Army stopped at {currentCell?.coordinates}");
     }
     void MoveToNextCellInPath()
     {
@@ -349,13 +435,6 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         {
             TimeSpan remaining = movementEndTime - GameTimeManager.Instance.CurrentGameTime;
             remainingMovementTime = (float)remaining.TotalMinutes;
-
-            //// Log the movement timer periodically
-            //if (Time.frameCount % 30 == 0) // Every half second at 60 FPS
-            //{
-            //    Debug.Log($"Movement time remaining: {remaining.TotalMinutes:F1} game minutes");
-            //}
-            //VOI GASI CEVA MAI BUN
         }
     }
 

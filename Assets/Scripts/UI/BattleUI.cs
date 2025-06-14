@@ -49,22 +49,6 @@ public class BattleUI : MonoBehaviour
     // Store initial tactics available at battle start
     private List<BattleTactic> initialAvailableTactics = new List<BattleTactic>();
 
-    private Dictionary<BattleTactic, string> tacticDescriptions = new Dictionary<BattleTactic, string>
-    {
-        { BattleTactic.InfantryAttack, "Order infantry to engage enemy forces in melee combat" },
-        { BattleTactic.CavalryCharge, "Cavalry charges enemy lines, effective against skirmishers and retreating units" },
-        { BattleTactic.SkirmisherVolley, "Skirmishers attack from range, infantry cannot counter-attack" },
-        { BattleTactic.DefendAll, "All units take defensive positions, reducing damage taken" },
-        { BattleTactic.DefendInfantry, "Infantry takes defensive positions" },
-        { BattleTactic.DefendCavalry, "Cavalry takes defensive positions" },
-        { BattleTactic.DefendSkirmishers, "Skirmishers take defensive positions" },
-        { BattleTactic.RetreatAll, "Entire army begins retreat (2 turns to escape)" },
-        { BattleTactic.RetreatInfantry, "Infantry begins retreat" },
-        { BattleTactic.RetreatCavalry, "Cavalry begins retreat" },
-        { BattleTactic.RetreatSkirmishers, "Skirmishers begins retreat" },
-        { BattleTactic.Hold, "Maintain current orders" }
-    };
-
     void Start()
     {
         HideBattlePanel();
@@ -96,9 +80,11 @@ public class BattleUI : MonoBehaviour
         // Store initial tactics available at battle start
         initialAvailableTactics = GetAvailableTactics(playerBattleArmy);
 
+        Canvas.ForceUpdateCanvases();
         UpdateBattleDisplay();
         UpdateBattleLog();
         UpdateTacticHistory();
+        Canvas.ForceUpdateCanvases();
     }
 
     public void UpdateBattleDisplay()
@@ -243,25 +229,19 @@ public class BattleUI : MonoBehaviour
         // Clear existing buttons
         ClearTacticButtons();
 
-        // Get initial tactics (what was available at start) and current availability
-        var initialTactics = GetInitialAvailableTactics(playerBattleArmy);
-        var currentlyAvailableTactics = GetAvailableTactics(playerBattleArmy);
+        // Get available tactics based on current army composition
+        var availableTactics = GetAvailableTactics(playerBattleArmy);
 
-        // Create buttons only for tactics that were initially available
-        float yPosition = 0f;
-        foreach (var tactic in initialTactics)
+        // ALWAYS include Hold tactic as a fallback
+        if (!availableTactics.Contains(BattleTactic.Hold))
         {
-            bool isCurrentlyAvailable = currentlyAvailableTactics.Contains(tactic);
-            CreateTacticButton(tactic, yPosition, isCurrentlyAvailable);
-            yPosition -= (buttonHeight + buttonSpacing);
+            availableTactics.Add(BattleTactic.Hold);
         }
 
-        // Update content size
-        if (playerNextTacticsContent.GetComponent<RectTransform>() != null)
+        // Create buttons for available tactics
+        foreach (var tactic in availableTactics)
         {
-            RectTransform contentRect = playerNextTacticsContent.GetComponent<RectTransform>();
-            float totalHeight = initialTactics.Count * (buttonHeight + buttonSpacing);
-            contentRect.sizeDelta = new Vector2(contentRect.sizeDelta.x, totalHeight);
+            CreateTacticButton(tactic);
         }
     }
 
@@ -275,57 +255,53 @@ public class BattleUI : MonoBehaviour
         tacticButtons.Clear();
     }
 
-    List<BattleTactic> GetInitialAvailableTactics(BattleArmy army)
-    {
-        // Return stored initial tactics, or calculate them if not yet stored
-        if (initialAvailableTactics.Count > 0)
-        {
-            return new List<BattleTactic>(initialAvailableTactics);
-        }
-        else
-        {
-            return GetAvailableTactics(army);
-        }
-    }
-
     List<BattleTactic> GetAvailableTactics(BattleArmy army)
     {
         var tactics = new List<BattleTactic>();
 
+        // Always available basic tactics
+        tactics.Add(BattleTactic.Hold);
+        tactics.Add(BattleTactic.AllOutAttack);
+        tactics.Add(BattleTactic.DefensiveLine);
+        tactics.Add(BattleTactic.FullRetreat);
+
+        // Add tactics based on troop composition
         bool hasInfantry = army.GetTroopsByCategory(TroopCategory.Infantry).Count > 0;
         bool hasCavalry = army.GetTroopsByCategory(TroopCategory.Cavalry).Count > 0;
         bool hasSkirmishers = army.GetTroopsByCategory(TroopCategory.Skirmisher).Count > 0;
 
+        if (hasSkirmishers)
+        {
+            tactics.Add(BattleTactic.SkirmishFocus);
+            tactics.Add(BattleTactic.SkirmishAndRetreat);
+        }
+
         if (hasInfantry)
         {
-            tactics.Add(BattleTactic.InfantryAttack);
-            tactics.Add(BattleTactic.DefendInfantry);
-            tactics.Add(BattleTactic.RetreatInfantry);
+            tactics.Add(BattleTactic.InfantryAssault);
+            tactics.Add(BattleTactic.ShieldWall);
         }
 
         if (hasCavalry)
         {
             tactics.Add(BattleTactic.CavalryCharge);
-            tactics.Add(BattleTactic.DefendCavalry);
-            tactics.Add(BattleTactic.RetreatCavalry);
         }
 
-        if (hasSkirmishers)
+        if (hasInfantry && hasCavalry)
         {
-            tactics.Add(BattleTactic.SkirmisherVolley);
-            tactics.Add(BattleTactic.DefendSkirmishers);
-            tactics.Add(BattleTactic.RetreatSkirmishers);
+            tactics.Add(BattleTactic.HammerAndAnvil);
+            tactics.Add(BattleTactic.FeintedRetreat);
         }
 
-        // Always available
-        tactics.Add(BattleTactic.DefendAll);
-        tactics.Add(BattleTactic.RetreatAll);
-        tactics.Add(BattleTactic.Hold);
+        if (hasSkirmishers && (hasInfantry || hasCavalry))
+        {
+            tactics.Add(BattleTactic.OrderedRetreat);
+        }
 
         return tactics;
     }
 
-    void CreateTacticButton(BattleTactic tactic, float yPosition, bool isAvailable = true)
+    void CreateTacticButton(BattleTactic tactic)
     {
         GameObject buttonObj = Instantiate(tacticButtonPrefab, playerNextTacticsContent);
         tacticButtons.Add(buttonObj);
@@ -354,36 +330,34 @@ public class BattleUI : MonoBehaviour
             colors.pressedColor = Color.Lerp(availableTacticColor, Color.black, 0.1f);
             button.colors = colors;         
         }
-
-    //Optional: Add tooltip component for descriptions
-        //TacticTooltip tooltip = buttonObj.GetComponent<TacticTooltip>();
-        //if (tooltip != null)
-        //{
-        //    string description = tacticDescriptions.ContainsKey(tactic) ? tacticDescriptions[tactic] : "";
-        //    if (!isAvailable)
-        //    {
-        //        description += "\n\nThis tactic is no longer available because the required units have fled or been defeated.";
-        //    }
-        //    tooltip.SetTooltipText(description);
-        //}
     }
 
     string GetTacticDisplayName(BattleTactic tactic)
     {
         switch (tactic)
         {
-            case BattleTactic.InfantryAttack: return "Infantry Attack";
+            // Offensive tactics
+            case BattleTactic.SkirmishFocus: return "Skirmish Focus";
+            case BattleTactic.InfantryAssault: return "Infantry Assault";
             case BattleTactic.CavalryCharge: return "Cavalry Charge";
-            case BattleTactic.SkirmisherVolley: return "Skirmisher Volley";
-            case BattleTactic.DefendAll: return "Defend All";
-            case BattleTactic.DefendInfantry: return "Defend Infantry";
-            case BattleTactic.DefendCavalry: return "Defend Cavalry";
-            case BattleTactic.DefendSkirmishers: return "Defend Skirmishers";
-            case BattleTactic.RetreatAll: return "Full Retreat";
-            case BattleTactic.RetreatInfantry: return "Retreat Infantry";
-            case BattleTactic.RetreatCavalry: return "Retreat Cavalry";
-            case BattleTactic.RetreatSkirmishers: return "Retreat Skirmishers";
+            case BattleTactic.AllOutAttack: return "All-Out Attack";
+
+            // Defensive tactics
+            case BattleTactic.DefensiveLine: return "Defensive Line";
+            case BattleTactic.SkirmishAndRetreat: return "Skirmish & Retreat";
+            case BattleTactic.ShieldWall: return "Shield Wall";
+
+            // Specialized tactics
+            case BattleTactic.HammerAndAnvil: return "Hammer & Anvil";
+            case BattleTactic.FeintedRetreat: return "Feinted Retreat";
+
+            // Retreat tactics
+            case BattleTactic.OrderedRetreat: return "Ordered Retreat";
+            case BattleTactic.FullRetreat: return "Full Retreat";
+
+            // Default
             case BattleTactic.Hold: return "Hold Position";
+
             default: return tactic.ToString();
         }
     }
@@ -410,13 +384,18 @@ public class BattleUI : MonoBehaviour
         if (playerTacticsHistoryText != null)
         {
             string playerHistory = "";
-            for (int i = 0; i <= currentBattle.currentPhase && i < 10; i++) // Show last 10 phases
+            var playerHistoryList = currentBattle.GetTacticHistory(playerBattleArmy);
+
+            foreach (var (phase, tactic) in playerHistoryList)
             {
-                if (i > 0) // Don't show phase 0
-                {
-                    playerHistory += $"Phase {i}: {GetTacticDisplayName(BattleTactic.Hold)}\n"; // You'll need to store actual tactic history
-                }
+                playerHistory += $"Phase {phase}: {GetTacticDisplayName(tactic)}\n";
             }
+
+            if (string.IsNullOrEmpty(playerHistory))
+            {
+                playerHistory = "No tactics selected yet";
+            }
+
             playerTacticsHistoryText.text = playerHistory;
         }
 
@@ -424,13 +403,18 @@ public class BattleUI : MonoBehaviour
         if (enemyTacticsHistoryText != null)
         {
             string enemyHistory = "";
-            for (int i = 0; i <= currentBattle.currentPhase && i < 10; i++) // Show last 10 phases
+            var enemyHistoryList = currentBattle.GetTacticHistory(enemyBattleArmy);
+
+            foreach (var (phase, tactic) in enemyHistoryList)
             {
-                if (i > 0) // Don't show phase 0
-                {
-                    enemyHistory += $"Phase {i}: {GetTacticDisplayName(BattleTactic.Hold)}\n"; // You'll need to store actual tactic history
-                }
+                enemyHistory += $"Phase {phase}: {GetTacticDisplayName(tactic)}\n";
             }
+
+            if (string.IsNullOrEmpty(enemyHistory))
+            {
+                enemyHistory = "No tactics selected yet";
+            }
+
             enemyTacticsHistoryText.text = enemyHistory;
         }
     }
@@ -450,7 +434,7 @@ public class BattleUI : MonoBehaviour
         UpdateBattleDisplay();
 
         // If enemy hasn't selected yet, have AI select
-        if (!isPlayerInitiator && !enemyBattleArmy.hasSelectedTactic)
+        if (isPlayerInitiator && !enemyBattleArmy.hasSelectedTactic)
         {
             SelectAITactic();
         }
@@ -459,49 +443,55 @@ public class BattleUI : MonoBehaviour
     void SelectAITactic()
     {
         var availableTactics = GetAvailableTactics(enemyBattleArmy);
-        availableTactics.Remove(BattleTactic.Hold); // AI shouldn't just hold
 
-        var weightedTactics = new List<(BattleTactic tactic, float weight)>();
+        // Remove Hold from AI choices
+        availableTactics.Remove(BattleTactic.Hold);
 
-        foreach (var tactic in availableTactics)
-        {
-            float weight = 1f;
-
-            // Increase retreat weight if morale is low
-            if (enemyBattleArmy.GetAverageBattleMorale() < 35f)
-            {
-                if (tactic.ToString().Contains("Retreat"))
-                    weight = 3f;
-            }
-
-            // Prefer attack tactics if morale is high
-            if (enemyBattleArmy.GetAverageBattleMorale() > 60f)
-            {
-                if (tactic == BattleTactic.InfantryAttack ||
-                    tactic == BattleTactic.CavalryCharge ||
-                    tactic == BattleTactic.SkirmisherVolley)
-                {
-                    weight = 2f;
-                }
-            }
-
-            weightedTactics.Add((tactic, weight));
-        }
-
-        // Select weighted random
-        float totalWeight = weightedTactics.Sum(t => t.weight);
-        float randomValue = Random.Range(0f, totalWeight);
-        float currentWeight = 0f;
+        // AI strategy based on army composition and state
+        float morale = enemyBattleArmy.GetAverageBattleMorale();
+        var enemySkirmishers = enemyBattleArmy.GetTroopsByCategory(TroopCategory.Skirmisher);
+        var enemyCavalry = enemyBattleArmy.GetTroopsByCategory(TroopCategory.Cavalry);
 
         BattleTactic selectedTactic = BattleTactic.Hold;
-        foreach (var (tactic, weight) in weightedTactics)
+
+        if (morale < 30f)
         {
-            currentWeight += weight;
-            if (randomValue <= currentWeight)
-            {
-                selectedTactic = tactic;
-                break;
-            }
+            // Low morale - prefer retreat
+            if (availableTactics.Contains(BattleTactic.OrderedRetreat))
+                selectedTactic = BattleTactic.OrderedRetreat;
+            else
+                selectedTactic = BattleTactic.FullRetreat;
+        }
+        else if (enemySkirmishers.Count > 0 && morale > 50f)
+        {
+            // Has skirmishers and decent morale - use skirmish tactics
+            if (Random.value < 0.6f && availableTactics.Contains(BattleTactic.SkirmishFocus))
+                selectedTactic = BattleTactic.SkirmishFocus;
+            else if (availableTactics.Contains(BattleTactic.HammerAndAnvil))
+                selectedTactic = BattleTactic.HammerAndAnvil;
+            else
+                selectedTactic = BattleTactic.DefensiveLine;
+        }
+        else if (enemyCavalry.Count > 0 && morale > 60f)
+        {
+            // Has cavalry and good morale - aggressive tactics
+            if (availableTactics.Contains(BattleTactic.CavalryCharge))
+                selectedTactic = BattleTactic.CavalryCharge;
+            else if (availableTactics.Contains(BattleTactic.HammerAndAnvil))
+                selectedTactic = BattleTactic.HammerAndAnvil;
+            else
+                selectedTactic = BattleTactic.AllOutAttack;
+        }
+        else
+        {
+            // Default strategy
+            float random = Random.value;
+            if (random < 0.4f)
+                selectedTactic = BattleTactic.DefensiveLine;
+            else if (random < 0.7f && availableTactics.Contains(BattleTactic.InfantryAssault))
+                selectedTactic = BattleTactic.InfantryAssault;
+            else
+                selectedTactic = BattleTactic.AllOutAttack;
         }
 
         BattleManager.Instance.SelectTacticForCurrentBattle(enemyBattleArmy, selectedTactic);

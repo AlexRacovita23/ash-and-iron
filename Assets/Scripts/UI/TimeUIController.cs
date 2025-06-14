@@ -93,7 +93,10 @@ public class TimeUIController : MonoBehaviour
         // Handle keyboard shortcuts
         if (Input.GetKeyDown(KeyCode.Space))
         {
-            GameTimeManager.Instance?.TogglePause();
+            if (GameTimeManager.Instance != null && !GameTimeManager.Instance.IsInPlayerBattle)
+            {
+                GameTimeManager.Instance.TogglePause();
+            }
         }
 
         // Speed control shortcuts

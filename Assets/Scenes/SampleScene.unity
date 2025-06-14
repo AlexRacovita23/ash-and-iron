@@ -3399,8 +3399,8 @@ Tilemap:
   - first: {x: 8, y: -41, z: 0}
     second:
       serializedVersion: 2
-      m_TileIndex: 0
-      m_TileSpriteIndex: 0
+      m_TileIndex: 1
+      m_TileSpriteIndex: 1
       m_TileMatrixIndex: 0
       m_TileColorIndex: 0
       m_TileObjectToInstantiateIndex: 65535
@@ -4568,15 +4568,15 @@ Tilemap:
       m_AllTileFlags: 1073741825
   m_AnimatedTiles: {}
   m_TileAssetArray:
-  - m_RefCount: 126
+  - m_RefCount: 125
     m_Data: {fileID: 11400000, guid: 8b079f8fc374e994fa55d9852200043b, type: 2}
-  - m_RefCount: 0
-    m_Data: {fileID: 0}
+  - m_RefCount: 1
+    m_Data: {fileID: 11400000, guid: 16bcc0ded40d66d47ab243aada65fffe, type: 2}
   m_TileSpriteArray:
-  - m_RefCount: 126
+  - m_RefCount: 125
     m_Data: {fileID: 21300000, guid: ad36d52cca272eb499f0d771657645ea, type: 3}
-  - m_RefCount: 0
-    m_Data: {fileID: 0}
+  - m_RefCount: 1
+    m_Data: {fileID: 21300000, guid: 817ea78ba736fe845b56bbf79cc38f7d, type: 3}
   m_TileMatrixArray:
   - m_RefCount: 126
     m_Data:
@@ -7644,14 +7644,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   battlePanel: {fileID: 901690781}
   battleTitleText: {fileID: 699668167}
-  playerArmySummaryText: {fileID: 0}
-  enemyArmySummaryText: {fileID: 0}
-  playerTacticHistoryParent: {fileID: 0}
-  enemyTacticHistoryParent: {fileID: 0}
-  tacticHistoryItemPrefab: {fileID: 8425619482421518996, guid: 63751e5ff3935e3419d406636707fc4d, type: 3}
-  tacticButtonsPanel: {fileID: 1623139396}
-  battleLogScrollRect: {fileID: 1518450119}
+  playerArmySummaryScrollView: {fileID: 1319702769}
+  playerArmySummaryText: {fileID: 88188204}
+  enemyArmySummaryScrollView: {fileID: 1500481386}
+  enemyArmySummaryText: {fileID: 1641331985}
+  battleLogScrollView: {fileID: 1518450119}
   battleLogText: {fileID: 2050806886}
+  playerTacticsHistoryScrollView: {fileID: 991635162}
+  playerTacticsHistoryText: {fileID: 1461015491}
+  enemyTacticsHistoryScrollView: {fileID: 1482493910}
+  enemyTacticsHistoryText: {fileID: 128288659}
+  playerNextTacticsScrollView: {fileID: 670071431}
+  playerNextTacticsContent: {fileID: 1623139397}
+  tacticButtonPrefab: {fileID: 7239066423974074761, guid: 3d92d0ee167c9c146afaa9b0d629c080, type: 3}
+  availableTacticColor: {r: 1, g: 1, b: 1, a: 1}
+  disabledTacticTextColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  buttonHeight: 40
+  buttonSpacing: 5
 --- !u!1 &657322315
 GameObject:
   m_ObjectHideFlags: 0
@@ -51801,7 +51810,7 @@ GameObject:
   - component: {fileID: 1518450120}
   - component: {fileID: 1518450119}
   m_Layer: 5
-  m_Name: BattleLog
+  m_Name: BattleLogScrollView
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
