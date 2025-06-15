@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 using System;
+using System.IO;
 
 namespace ArmySystem
 {
@@ -37,7 +38,8 @@ namespace ArmySystem
         InCombat,
         Retreating,
         Fled,
-        Defeated
+        Defeated,
+        Wounded,
     }
     public static class TacticComposition
     {
@@ -171,10 +173,14 @@ namespace ArmySystem
         public float currentAttackModifier = 1f;
         public bool isDefending = false;
 
+        // Track kills made during this battle
+        public int killsThisBattle = 0;
+
         public BattleTroop(Troop troop)
         {
             originalTroop = troop;
             battleMorale = troop.morale;
+            killsThisBattle = 0;
         }
     }
 
@@ -188,8 +194,8 @@ namespace ArmySystem
         {
             originalUnit = unit;
             category = unit.troopType.GetCategory();
-            
-            foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active))
+
+            foreach (var troop in unit.troops.Where(t => t.status == TroopStatus.Active && !t.isWounded))
             {
                 battleTroops.Add(new BattleTroop(troop));
             }
@@ -234,7 +240,7 @@ namespace ArmySystem
 
         public int GetActiveTroopCount()
         {
-            return battleUnits.Sum(u => u.GetActiveTroopCount());
+            return battleUnits.Sum(u => u.battleTroops.Count(t => t.combatState == CombatState.InCombat));
         }
 
         public List<BattleTroop> GetTroopsByCategory(TroopCategory category)
@@ -248,9 +254,18 @@ namespace ArmySystem
 
     public class Battle
     {
-        // Add these fields to track tactic history
+        // Track tactic history
         private Dictionary<BattleArmy, List<(int phase, BattleTactic tactic)>> tacticHistory =
             new Dictionary<BattleArmy, List<(int, BattleTactic)>>();
+
+        // Track participating troops for battle participation tracking
+        private HashSet<Troop> participatingTroops = new HashSet<Troop>();
+
+        // Track kills for experience rewards
+        private const float KILL_EXPERIENCE_BONUS = 50f;
+        private const float PHASE_SURVIVAL_EXPERIENCE = 5f;
+        private const float BATTLE_SURVIVAL_EXPERIENCE = 25f;
+        private const float VICTORY_EXPERIENCE_BONUS = 15f;
 
         public DateTime battleStartTime;
         public int currentPhase = 0;
@@ -258,6 +273,9 @@ namespace ArmySystem
         public BattleArmy initiator;
         public BattleArmy defender;
         public HexCell battleLocation;
+        
+        // Too lazy to actually change where logs are added so I have this counter
+        public int logCounter = 0;
 
         // Battle log for UI
         public List<string> battleLog = new List<string>();
@@ -272,17 +290,51 @@ namespace ArmySystem
             tacticHistory[initiator] = new List<(int, BattleTactic)>();
             tacticHistory[defender] = new List<(int, BattleTactic)>();
 
+            // Track all participating troops
+            TrackParticipatingTroops(initiator);
+            TrackParticipatingTroops(defender);
+
             if (GameTimeManager.Instance != null)
             {
                 battleStartTime = GameTimeManager.Instance.CurrentGameTime;
             }
 
             AddToLog($"Battle initiated between {initiatingArmy.armyName} and {defendingArmy.armyName}!");
+
+            // Log wounded troops not participating
+            int initiatorWounded = initiatingArmy.units.Sum(u => u.GetWoundedCount());
+            int defenderWounded = defendingArmy.units.Sum(u => u.GetWoundedCount());
+
+            if (initiatorWounded > 0)
+            {
+                AddToLog($"{initiatingArmy.armyName} has {initiatorWounded} wounded troops unable to fight.");
+            }
+            if (defenderWounded > 0)
+            {
+                AddToLog($"{defendingArmy.armyName} has {defenderWounded} wounded troops unable to fight.");
+            }
+        }
+
+        private void TrackParticipatingTroops(BattleArmy army)
+        {
+            foreach (var unit in army.battleUnits)
+            {
+                foreach (var battleTroop in unit.battleTroops)
+                {
+                    if (battleTroop.originalTroop.status == TroopStatus.Active && !battleTroop.originalTroop.isWounded)
+                    {
+                        participatingTroops.Add(battleTroop.originalTroop);
+                        // Increment battles participated counter at battle start
+                        battleTroop.originalTroop.battlesParticipated++;
+                    }
+                }
+            }
         }
 
         public void ProcessBattlePhase()
         {
             currentPhase++;
+            logCounter = 0; // Reset log counter for new phase
             AddToLog($"\n--- Battle Phase {currentPhase} ---");
 
             // Record tactics for this phase BEFORE executing them
@@ -308,6 +360,8 @@ namespace ArmySystem
             // Execute tactics - 3 exchanges per phase
             for (int exchange = 0; exchange < 3; exchange++)
             {
+                logCounter++;
+
                 ExecuteTacticExchange();
 
                 // Update morale after each exchange
@@ -315,7 +369,13 @@ namespace ArmySystem
 
                 // Check for routing troops
                 CheckRoutingTroops();
+
+                //Remove wounded troops
+                RemoveWoundedTroops();
             }
+
+            // Give experience to surviving troops each phase
+            AwardPhaseExperience();
 
             // Reset tactic selection for next phase
             initiator.hasSelectedTactic = false;
@@ -337,7 +397,10 @@ namespace ArmySystem
         {
             var tacticData = TacticComposition.tacticCompositions[attacker.currentTactic];
 
-            AddToLog($"{attacker.originalArmy.armyName} executes {attacker.currentTactic}: {tacticData.description}");
+            if(logCounter == 1)
+            {
+                AddToLog($"{attacker.originalArmy.armyName} executes {attacker.currentTactic}: {tacticData.description}");
+            }
 
             // Execute skirmisher behavior
             var skirmishers = attacker.GetTroopsByCategory(TroopCategory.Skirmisher);
@@ -413,15 +476,28 @@ namespace ArmySystem
                         }
                     }
 
-                    DealDamage(attackerTroop, target, false, damageMultiplier);
+                    bool killedTarget = DealDamage(attackerTroop, target, false, damageMultiplier);
+
+                    // Award kill experience if target was killed
+                    if (killedTarget)
+                    {
+                        AwardKillExperience(attackerTroop);
+                    }
 
                     // Counter-attack based on range
                     if (behavior.isSkirmishing)
                     {
                         // Only other skirmishers can counter at range
-                        if (target.originalTroop.troopType.GetCategory() == TroopCategory.Skirmisher)
+                        if (target.originalTroop.troopType.GetCategory() == TroopCategory.Skirmisher &&
+                            target.combatState == CombatState.InCombat)
                         {
-                            DealDamage(target, attackerTroop, true);
+                            bool killedAttacker = DealDamage(target, attackerTroop, true);
+
+                            // Award kill experience for counter-attack kill
+                            if (killedAttacker)
+                            {
+                                AwardKillExperience(target);
+                            }
                         }
                     }
                     else
@@ -429,11 +505,29 @@ namespace ArmySystem
                         // Melee counter-attack
                         if (target.combatState == CombatState.InCombat)
                         {
-                            DealDamage(target, attackerTroop, true);
+                            bool killedAttacker = DealDamage(target, attackerTroop, true);
+
+                            // Award kill experience for counter-attack kill
+                            if (killedAttacker)
+                            {
+                                AwardKillExperience(target);
+                            }
                         }
                     }
                 }
             }
+        }
+
+        private void AwardKillExperience(BattleTroop killer)
+        {
+            // Award experience for the kill
+            killer.originalTroop.experience += KILL_EXPERIENCE_BONUS;
+
+            // Increment kill counter
+            killer.originalTroop.enemiesKilled++;
+            killer.killsThisBattle++;
+
+            Debug.Log($"{killer.originalTroop.troopName} killed an enemy! Total kills: {killer.originalTroop.enemiesKilled}, XP gained: {KILL_EXPERIENCE_BONUS}");
         }
         private List<BattleTroop> GetTargetsForCategory(BattleArmy defender, TroopCategory attackerCategory, bool isSkirmishing)
         {
@@ -466,110 +560,39 @@ namespace ArmySystem
             return new List<(int, BattleTactic)>();
         }
 
-        private void ExecuteCategoryAttack(BattleArmy attacker, BattleArmy defender, TroopCategory category)
+        private void AwardPhaseExperience()
         {
-            var attackingTroops = attacker.GetTroopsByCategory(category);
-            if (attackingTroops.Count == 0) return;
+            // Award experience to all troops that survived this phase
+            AwardPhaseExperienceToArmy(initiator);
+            AwardPhaseExperienceToArmy(defender);
+        }
 
-            // Infantry engage closest enemies
-            var targetTroops = defender.battleUnits
-                .SelectMany(u => u.battleTroops)
-                .Where(t => t.combatState == CombatState.InCombat)
-                .ToList();
-
-            if (targetTroops.Count == 0) return;
-
-            AddToLog($"{attacker.originalArmy.armyName}'s {category} attack!");
-
-            foreach (var attTroop in attackingTroops)
+        private void AwardPhaseExperienceToArmy(BattleArmy army)
+        {
+            foreach (var unit in army.battleUnits)
             {
-                if (targetTroops.Count == 0) break;
-                
-                var target = targetTroops[UnityEngine.Random.Range(0, targetTroops.Count)];
-                DealDamage(attTroop, target, false);
-                
-                // Counter-attack if in melee
-                if (target.combatState == CombatState.InCombat && !target.isSkirmishing)
+                foreach (var battleTroop in unit.battleTroops)
                 {
-                    DealDamage(target, attTroop, true);
+                    if (battleTroop.combatState == CombatState.InCombat &&
+                        battleTroop.originalTroop.status == TroopStatus.Active)
+                    {
+                        battleTroop.originalTroop.experience += PHASE_SURVIVAL_EXPERIENCE;
+                    }
                 }
             }
         }
 
-        private void ExecuteCavalryCharge(BattleArmy attacker, BattleArmy defender)
-        {
-            var cavalry = attacker.GetTroopsByCategory(TroopCategory.Cavalry);
-            if (cavalry.Count == 0) return;
-
-            AddToLog($"{attacker.originalArmy.armyName}'s cavalry charges!");
-
-            // Cavalry targets priority: Skirmishers > Infantry > Cavalry
-            var skirmishers = defender.GetTroopsByCategory(TroopCategory.Skirmisher);
-            var infantry = defender.GetTroopsByCategory(TroopCategory.Infantry);
-            var enemyCavalry = defender.GetTroopsByCategory(TroopCategory.Cavalry);
-
-            List<BattleTroop> targets = new List<BattleTroop>();
-            targets.AddRange(skirmishers);
-            targets.AddRange(infantry);
-            targets.AddRange(enemyCavalry);
-
-            foreach (var cavTroop in cavalry)
-            {
-                if (targets.Count == 0) break;
-                
-                var target = targets[UnityEngine.Random.Range(0, targets.Count)];
-                
-                // Cavalry gets bonus vs skirmishers and retreating units
-                bool isChargeBonus = target.originalTroop.troopType.GetCategory() == TroopCategory.Skirmisher ||
-                                   target.combatState == CombatState.Retreating;
-                
-                DealDamage(cavTroop, target, false, isChargeBonus ? 1.5f : 1f);
-                
-                // Reduced counter-attack from skirmishers
-                if (target.combatState == CombatState.InCombat)
-                {
-                    float counterMultiplier = target.originalTroop.troopType.GetCategory() == TroopCategory.Skirmisher ? 0.3f : 1f;
-                    DealDamage(target, cavTroop, true, counterMultiplier);
-                }
-            }
-        }
-
-        private void ExecuteSkirmisherVolley(BattleArmy attacker, BattleArmy defender)
-        {
-            var skirmishers = attacker.GetTroopsByCategory(TroopCategory.Skirmisher);
-            if (skirmishers.Count == 0) return;
-
-            AddToLog($"{attacker.originalArmy.armyName}'s skirmishers loose volleys!");
-
-            var targets = defender.battleUnits
-                .SelectMany(u => u.battleTroops)
-                .Where(t => t.combatState == CombatState.InCombat)
-                .ToList();
-
-            foreach (var skirmisher in skirmishers)
-            {
-                if (targets.Count == 0) break;
-                
-                var target = targets[UnityEngine.Random.Range(0, targets.Count)];
-                skirmisher.isSkirmishing = true;
-                
-                DealDamage(skirmisher, target, false);
-                
-                // No counter-attack from infantry at range
-                if (target.originalTroop.troopType.GetCategory() == TroopCategory.Skirmisher)
-                {
-                    DealDamage(target, skirmisher, true);
-                }
-            }
-        }
-
-        private void DealDamage(BattleTroop attacker, BattleTroop defender, bool isCounter, float additionalMultiplier = 1f)
+        private bool DealDamage(BattleTroop attacker, BattleTroop defender, bool isCounter, float additionalMultiplier = 1f)
         {
             if (attacker.combatState != CombatState.InCombat || defender.combatState == CombatState.Fled)
-                return;
+                return false;
 
             var att = attacker.originalTroop;
             var def = defender.originalTroop;
+
+            // Store pre-damage health to check if this attack killed the target
+            float preAttackHealth = def.health;
+            bool wasAlive = (def.status == TroopStatus.Active);
 
             // Apply all modifiers
             float damageMultiplier = additionalMultiplier * attacker.currentAttackModifier;
@@ -601,6 +624,11 @@ namespace ArmySystem
 
             // Reduce battle morale
             defender.battleMorale -= totalDamage * 0.1f;
+
+            // Check if this attack killed the target
+            bool killedTarget = wasAlive && (def.status == TroopStatus.Dead || def.health <= 0);
+
+            return killedTarget;
         }
         private void ProcessRetreats()
         {
@@ -678,6 +706,48 @@ namespace ArmySystem
             }
         }
 
+        private void RemoveWoundedTroops()
+        {
+            RemoveWoundedFromArmy(initiator);
+            RemoveWoundedFromArmy(defender);
+        }
+
+        private void RemoveWoundedFromArmy(BattleArmy army)
+        {
+            foreach (var battleUnit in army.battleUnits)
+            {
+                var troopsToRemove = new List<BattleTroop>();
+
+                foreach (var battleTroop in battleUnit.battleTroops)
+                {
+                    var troop = battleTroop.originalTroop;
+
+                    // Check if troop became wounded during this exchange
+                    if (troop.isWounded && battleTroop.combatState == CombatState.InCombat)
+                    {
+                        battleTroop.combatState = CombatState.Wounded;
+                        troopsToRemove.Add(battleTroop);
+
+                        AddToLog($"{troop.troopName} from {battleUnit.originalUnit.unitName} is wounded and removed from combat!");
+                    }
+                    // Also remove dead troops
+                    else if (troop.status == TroopStatus.Dead && battleTroop.combatState == CombatState.InCombat)
+                    {
+                        battleTroop.combatState = CombatState.Defeated;
+                        troopsToRemove.Add(battleTroop);
+
+                        AddToLog($"{troop.troopName} from {battleUnit.originalUnit.unitName} has fallen in battle!");
+                    }
+                }
+
+                // Remove wounded/dead troops from battle
+                foreach (var troopToRemove in troopsToRemove)
+                {
+                    battleUnit.battleTroops.Remove(troopToRemove);
+                }
+            }
+        }
+
         private void CheckRoutingTroops()
         {
             CheckArmyRouting(initiator);
@@ -711,28 +781,91 @@ namespace ArmySystem
         private void EndBattle()
         {
             isActive = false;
-            
+
             // Determine outcome
             bool army1Won = initiator.GetActiveTroopCount() > 0 && initiator.GetAverageBattleMorale() > 20f;
             bool army2Won = defender.GetActiveTroopCount() > 0 && defender.GetAverageBattleMorale() > 20f;
+
+            BattleArmy winner = null;
+            BattleArmy loser = null;
 
             if (army1Won && !army2Won)
             {
                 AddToLog($"\n{initiator.originalArmy.armyName} is victorious!");
                 initiator.originalArmy.RecordBattleResult(true, 0, 0); // TODO: Calculate casualties
+                defender.originalArmy.RecordBattleResult(false, 0, 0);
+                winner = initiator;
+                loser = defender;
             }
             else if (army2Won && !army1Won)
             {
                 AddToLog($"\n{defender.originalArmy.armyName} is victorious!");
                 defender.originalArmy.RecordBattleResult(true, 0, 0);
+                initiator.originalArmy.RecordBattleResult(false, 0, 0);
+                winner = defender;
+                loser = initiator;
             }
             else
             {
                 AddToLog($"\nBoth armies retreat from the battlefield!");
+                // Both armies get a loss recorded
+                initiator.originalArmy.RecordBattleResult(false, 0, 0);
+                defender.originalArmy.RecordBattleResult(false, 0, 0);
             }
+
+            // Award final battle experience
+            AwardBattleSurvivalExperience(initiator, winner == initiator);
+            AwardBattleSurvivalExperience(defender, winner == defender);
 
             // Apply battle results
             ApplyBattleResults();
+        }
+
+        private void AwardBattleSurvivalExperience(BattleArmy army, bool isWinner)
+        {
+            foreach (var unit in army.battleUnits)
+            {
+                foreach (var battleTroop in unit.battleTroops)
+                {
+                    var troop = battleTroop.originalTroop;
+
+                    // Only award to troops that are still alive and participated
+                    if (troop.status == TroopStatus.Active && participatingTroops.Contains(troop))
+                    {
+                        // Base survival experience
+                        float survivalXP = BATTLE_SURVIVAL_EXPERIENCE;
+
+                        // Victory bonus
+                        if (isWinner)
+                        {
+                            survivalXP += VICTORY_EXPERIENCE_BONUS;
+                        }
+
+                        // Bonus for individual performance (kills)
+                        if (battleTroop.killsThisBattle > 0)
+                        {
+                            survivalXP += battleTroop.killsThisBattle * 5f; // 5 XP bonus per kill
+                        }
+
+                        troop.experience += survivalXP;
+
+                        // Log significant achievements
+                        if (battleTroop.killsThisBattle > 0)
+                        {
+                            Debug.Log($"{troop.troopName} survived battle with {battleTroop.killsThisBattle} kills, gained {survivalXP} XP (total: {troop.experience})");
+                        }
+                    }
+                }
+            }
+
+            // Log army-wide results
+            int survivors = army.battleUnits.SelectMany(u => u.battleTroops)
+                .Count(bt => bt.originalTroop.status == TroopStatus.Active);
+            int totalKills = army.battleUnits.SelectMany(u => u.battleTroops)
+                .Sum(bt => bt.killsThisBattle);
+
+            string resultText = isWinner ? "Victory!" : "Defeat";
+            AddToLog($"{army.originalArmy.armyName} - {resultText} {survivors} survivors, {totalKills} enemy kills");
         }
 
         private void ApplyBattleResults()
@@ -740,13 +873,17 @@ namespace ArmySystem
             // Update original armies with casualties and fled troops
             ApplyArmyResults(initiator);
             ApplyArmyResults(defender);
+            var playerArmy = ArmyManager.Instance?.GetPlayerArmy();
+            bool isInitiatorPlayerArmy = (initiator.originalArmy == playerArmy);
+            bool isDefenderPlayerArmy = (defender.originalArmy == playerArmy);
+
 
             // Handle retreating armies - move them 2 hexes away
-            if (ShouldArmyRetreat(initiator))
+            if (ShouldArmyRetreat(initiator) && isInitiatorPlayerArmy)
             {
                 MoveArmyAfterRetreat(initiator.originalArmy);
             }
-            if (ShouldArmyRetreat(defender))
+            if (ShouldArmyRetreat(defender) && isDefenderPlayerArmy)
             {
                 MoveArmyAfterRetreat(defender.originalArmy);
             }
@@ -760,16 +897,23 @@ namespace ArmySystem
 
         private void ApplyArmyResults(BattleArmy battleArmy)
         {
+            var playerArmy = ArmyManager.Instance?.GetPlayerArmy();
+            bool isPlayerArmy = (battleArmy.originalArmy == playerArmy);
+
             foreach (var battleUnit in battleArmy.battleUnits)
             {
                 var originalUnit = battleUnit.originalUnit;
-                
+
                 // Remove fled and dead troops
                 foreach (var battleTroop in battleUnit.battleTroops)
                 {
                     if (battleTroop.combatState == CombatState.Fled)
                     {
-                        battleTroop.originalTroop.status = TroopStatus.Deserted;
+                        // Only mark enemy troops as deserted, player troops that flee just return
+                        if (!isPlayerArmy)
+                        {
+                            battleTroop.originalTroop.status = TroopStatus.Deserted;
+                        }
                     }
                     else if (battleTroop.originalTroop.health <= 0)
                     {
@@ -782,16 +926,43 @@ namespace ArmySystem
         private void MoveArmyAfterRetreat(Army army)
         {
             if (battleLocation == null) return;
-
             // Get valid retreat locations (2 hexes away)
             var retreatLocations = GetRetreatLocations(battleLocation);
-            
+
             if (retreatLocations.Count > 0)
             {
                 var newLocation = retreatLocations[UnityEngine.Random.Range(0, retreatLocations.Count)];
-                // This would need to be implemented in the actual movement system
-                // For now, just log it
-                AddToLog($"{army.armyName} retreats to {newLocation.coordinates}");
+ 
+                    var playerPathfinding = ArmyManager.Instance.playerCharacter?.GetComponent<HexPathfindingController>();
+                    if (playerPathfinding != null)
+                    {
+                        // Create a path to the retreat location
+                        List<HexCell> retreatPath = playerPathfinding.FindPath(battleLocation, newLocation);
+
+                        if (retreatPath != null && retreatPath.Count > 0)
+                        {
+                        playerPathfinding.movementPath.Clear();
+                        foreach (var cell in retreatPath)
+                        {
+                            playerPathfinding.movementPath.Enqueue(cell);
+                        }
+
+                        // Start movement to retreat location
+                        playerPathfinding.StartMovementTo(playerPathfinding.movementPath.Dequeue());
+                            AddToLog($"{army.armyName} retreats to {newLocation.coordinates}");
+                            Debug.Log($"Player army starting retreat movement to {newLocation.coordinates}");
+                        }
+                        else
+                        {
+                            AddToLog($"{army.armyName} attempts to retreat but no path found");
+                            Debug.LogWarning($"No retreat path found for player army to {newLocation.coordinates}");
+                        }
+                    }
+            }
+            else
+            {
+                AddToLog($"{army.armyName} attempts to retreat but no valid locations found");
+                Debug.LogWarning($"No valid retreat locations found for {army.armyName}");
             }
         }
 

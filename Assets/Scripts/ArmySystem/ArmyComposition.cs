@@ -942,7 +942,7 @@ namespace ArmySystem
             health = Mathf.Clamp(health, 10f, maxHealth);
 
             // Check for wounds
-            if (isWounded && health > 50f)
+            if (isWounded && health > 40f)
             {
                 isWounded = false;
                 woundSeverity = 0f;

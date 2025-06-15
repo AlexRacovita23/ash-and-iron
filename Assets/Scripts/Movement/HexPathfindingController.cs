@@ -24,7 +24,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
     [SerializeField] private int baseMovementMinutes = 60; // Base time in game minutes to move one hex
 
     private bool isMoving = false;
-    private Queue<HexCell> movementPath = new Queue<HexCell>();
+    public Queue<HexCell> movementPath = new Queue<HexCell>();
     private HexCell currentTargetCell;
 
     // Time-based movement tracking
@@ -328,7 +328,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
         return true;
     }
 
-    void StartMovementTo(HexCell targetCell)
+    public void StartMovementTo(HexCell targetCell)
     {
         if (GameTimeManager.Instance == null)
         { 
@@ -457,7 +457,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
     public void OnPause(){}
     public void OnResume(){}
 
-    List<HexCell> FindPath(HexCell start, HexCell goal)
+    public List<HexCell> FindPath(HexCell start, HexCell goal)
     {
         // A* pathfinding implementation
         Dictionary<HexCell, float> gScore = new Dictionary<HexCell, float>();

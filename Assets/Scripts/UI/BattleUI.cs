@@ -118,14 +118,23 @@ public class BattleUI : MonoBehaviour
 
         string summary = $"<b>{army.originalArmy.armyName}</b>\n\n";
 
-        // Force size estimate
+        // Force size estimate (only fighting troops)
         int activeCount = army.GetActiveTroopCount();
+        int totalArmySize = army.originalArmy.GetTotalTroopCount();
+        int woundedNotFighting = army.originalArmy.units.Sum(u => u.GetWoundedCount());
+
         summary += $"<b>Force Size:</b> {GetTroopCountEstimate(activeCount)}";
+
+        // Show wounded troops not participating
+        if (woundedNotFighting > 0)
+        {
+            summary += $"\n<i>({woundedNotFighting} wounded not fighting)</i>";
+        }
 
         // Retreat status
         if (army.isRetreating)
         {
-            summary += $" <i>(Retreating: {army.armyRetreatTurns} turns)</i>";
+            summary += $"\n<i>(Retreating: {army.armyRetreatTurns} turns)</i>";
         }
         summary += "\n\n";
 

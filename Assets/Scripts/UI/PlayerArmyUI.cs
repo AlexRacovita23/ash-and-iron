@@ -103,7 +103,15 @@ public class PlayerArmyUI : MonoBehaviour
     {
         if (Input.GetKeyDown(togglePanelKey))
         {
-            TogglePanel();
+            // Only respond to toggle if not in battle
+            if (BattleManager.Instance == null || BattleManager.Instance.CanOpenUI())
+            {
+                TogglePanel();
+            }
+            else
+            {
+                Debug.Log("Cannot toggle army panel during battle!");
+            }
         }
 
         // Get player army reference if we don't have it
@@ -123,6 +131,12 @@ public class PlayerArmyUI : MonoBehaviour
 
     public void TogglePanel()
     {
+        // Check if player is in battle - if so, don't allow opening UI
+        if (BattleManager.Instance != null && !BattleManager.Instance.CanOpenUI())
+        {
+            Debug.Log("Cannot open army panel during battle!");
+            return;
+        }
         if (mainPanel)
         {
             bool isActive = mainPanel.activeSelf;
