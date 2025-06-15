@@ -25,13 +25,11 @@ public class EnemyArmyManager : MonoBehaviour
         "Marauding Warband",
         "Iron Wolves",
         "Black Banner Company",
-        "Crimson Raiders",
-        "Northern Reapers",
-        "Desert Scorpions",
-        "Mountain Eagles",
-        "Storm Riders",
-        "Shadow Legion",
-        "Wild Hunt"
+        "Northern Reavers",
+        "Bloody Deserters",
+        "Mountain Bandits",
+        "Robber Barons",
+        "Tangiri Riders"
     };
 
     // Active enemy armies
@@ -260,11 +258,6 @@ public class EnemyArmyManager : MonoBehaviour
     }
 
     // Public methods for external access
-    public List<Army> GetAllEnemyArmies()
-    {
-        return new List<Army>(enemyArmyComponents);
-    }
-
     public GameObject GetEnemyArmyGameObject(Army army)
     {
         int index = enemyArmyComponents.IndexOf(army);
@@ -286,18 +279,6 @@ public class EnemyArmyManager : MonoBehaviour
                 enemyArmies.RemoveAt(index);
             }
             enemyArmyComponents.RemoveAt(index);
-        }
-    }
-
-    // Method to manually spawn an enemy army at a specific location (for testing)
-    public void SpawnEnemyArmyAt(HexCell location, ArmyTemplateType templateType = ArmyTemplateType.Balanced)
-    {
-        if (location != null && location.isWalkable)
-        {
-            var templates = ArmyTemplateGenerator.CreateDefaultTemplates();
-            var template = templates.FirstOrDefault(t => t.templateType == templateType) ?? templates[0];
-
-            SpawnEnemyArmy(location);
         }
     }
 }

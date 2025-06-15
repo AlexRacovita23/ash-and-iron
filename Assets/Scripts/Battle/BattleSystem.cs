@@ -339,6 +339,13 @@ namespace ArmySystem
 
             AddToLog($"{attacker.originalArmy.armyName} executes {attacker.currentTactic}: {tacticData.description}");
 
+            // Execute skirmisher behavior
+            var skirmishers = attacker.GetTroopsByCategory(TroopCategory.Skirmisher);
+            if (skirmishers.Count > 0)
+            {
+                ExecuteTroopBehavior(attacker, defender, TroopCategory.Skirmisher, tacticData.skirmisher);
+            }
+
             // Execute infantry behavior
             var infantry = attacker.GetTroopsByCategory(TroopCategory.Infantry);
             if (infantry.Count > 0)
@@ -351,13 +358,6 @@ namespace ArmySystem
             if (cavalry.Count > 0)
             {
                 ExecuteTroopBehavior(attacker, defender, TroopCategory.Cavalry, tacticData.cavalry);
-            }
-
-            // Execute skirmisher behavior
-            var skirmishers = attacker.GetTroopsByCategory(TroopCategory.Skirmisher);
-            if (skirmishers.Count > 0)
-            {
-                ExecuteTroopBehavior(attacker, defender, TroopCategory.Skirmisher, tacticData.skirmisher);
             }
         }
 
@@ -426,7 +426,7 @@ namespace ArmySystem
                     }
                     else
                     {
-                        // Melee counter-attack - check combatState instead of isRetreating
+                        // Melee counter-attack
                         if (target.combatState == CombatState.InCombat)
                         {
                             DealDamage(target, attackerTroop, true);
