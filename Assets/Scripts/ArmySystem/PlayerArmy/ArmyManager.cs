@@ -4,6 +4,7 @@ using TMPro;
 using System.Collections.Generic;
 using System.Linq;
 using ArmySystem;
+using static UnityEditor.FilePathAttribute;
 
 public class ArmyManager : MonoBehaviour
 {
@@ -45,6 +46,23 @@ public class ArmyManager : MonoBehaviour
 
     void InitializePlayerArmy()
     {
+
+        ArmyTemplate playerArmyTemplate = new ArmyTemplate
+        {
+            templateName = "Player Warband",
+            templateType = ArmyTemplateType.Balanced,
+            minHorses = 10,
+            maxHorses = 20,
+            units = new List<UnitComposition>
+            {
+                new UnitComposition { troopType = TroopType.Knights, minCount = 15, maxCount = 20, weight = 1f },
+                new UnitComposition { troopType = TroopType.MenAtArms, minCount = 15, maxCount = 20, weight = 1f },
+                new UnitComposition { troopType = TroopType.Crossbowmen, minCount = 20, maxCount = 30, weight = 1f },
+                new UnitComposition { troopType = TroopType.Pikemen, minCount = 20, maxCount = 30, weight = 1f },
+                new UnitComposition { troopType = TroopType.LightCavalry, minCount = 20, maxCount = 30, weight = 1f }
+            }
+        };
+
         if (playerCharacter != null)
         {
             HexPathfindingController pathfinding = playerCharacter.GetComponent<HexPathfindingController>();
@@ -59,14 +77,19 @@ public class ArmyManager : MonoBehaviour
 
                 // Create a basic starting army for the player
                 playerArmy = new Army();
-                playerArmy.Initialize("Player's Warband", startingCell, 15, 10000, Faction.PlayerKingdom);
-                // Add a basic starting composition
-                playerArmy.AddUnit(TroopType.Knights, 3);
-                playerArmy.AddUnit(TroopType.MenAtArms, 8);
-                playerArmy.AddUnit(TroopType.Archers, 12);
-                playerArmy.AddUnit(TroopType.Spearmen, 15);
-                playerArmy.AddUnit(TroopType.PeasantLevy, 20);
-
+                playerArmy.Initialize("Player's Warband", startingCell, 20, 10000, Faction.PlayerKingdom);
+                foreach (var unitComp in playerArmyTemplate.units)
+                {
+                    // Use weight to determine if this unit type should be included
+                    if (Random.value <= unitComp.weight)
+                    {
+                        int count = Random.Range(unitComp.minCount, unitComp.maxCount + 1);
+                        if (count > 0)
+                        {
+                            playerArmy.AddUnit(unitComp.troopType, count);
+                        }
+                    }
+                }
                 Debug.Log($"Player army initialized with {playerArmy.GetTotalTroopCount()} troops");
             }
         }
@@ -150,48 +173,46 @@ public static class ArmyTemplateGenerator
         // Cavalry Heavy
         templates.Add(new ArmyTemplate
         {
-            templateName = "Noble Cavalry",
+            templateName = "Horse Thieves Band",
             templateType = ArmyTemplateType.CavalryHeavy,
             minHorses = 20,
             maxHorses = 40,
             units = new List<UnitComposition>
             {
-                new UnitComposition { troopType = TroopType.Knights, minCount = 8, maxCount = 15, weight = 1f },
                 new UnitComposition { troopType = TroopType.LightCavalry, minCount = 10, maxCount = 20, weight = 1f },
-                new UnitComposition { troopType = TroopType.MenAtArms, minCount = 8, maxCount = 15, weight = 1f },
-                new UnitComposition { troopType = TroopType.Archers, minCount = 5, maxCount = 10, weight = 0.8f }
+                new UnitComposition { troopType = TroopType.PeasantLevy, minCount = 8, maxCount = 16, weight = 1f },
+                new UnitComposition { troopType = TroopType.Archers, minCount = 10, maxCount = 15, weight = 0.8f }
             }
         });
 
         // Infantry Heavy
         templates.Add(new ArmyTemplate
         {
-            templateName = "Infantry Host",
+            templateName = "Petty Thieves",
             templateType = ArmyTemplateType.InfantryHeavy,
             minHorses = 3,
             maxHorses = 10,
             units = new List<UnitComposition>
             {
-                new UnitComposition { troopType = TroopType.Pikemen, minCount = 15, maxCount = 30, weight = 1f },
-                new UnitComposition { troopType = TroopType.Spearmen, minCount = 20, maxCount = 40, weight = 1f },
-                new UnitComposition { troopType = TroopType.Crossbowmen, minCount = 10, maxCount = 20, weight = 1f },
-                new UnitComposition { troopType = TroopType.MenAtArms, minCount = 3, maxCount = 8, weight = 1f }
+                new UnitComposition { troopType = TroopType.PeasantLevy, minCount = 10, maxCount = 20, weight = 1f },
+                new UnitComposition { troopType = TroopType.Spearmen, minCount = 5, maxCount = 10, weight = 1f },
+                new UnitComposition { troopType = TroopType.Archers, minCount = 5, maxCount = 10, weight = 1f },
             }
         });
 
         // Elite Army
         templates.Add(new ArmyTemplate
         {
-            templateName = "Royal Guard",
+            templateName = "Deserters",
             templateType = ArmyTemplateType.Elite,
             minHorses = 25,
             maxHorses = 50,
             units = new List<UnitComposition>
             {
-                new UnitComposition { troopType = TroopType.Knights, minCount = 10, maxCount = 20, weight = 1f },
-                new UnitComposition { troopType = TroopType.MenAtArms, minCount = 15, maxCount = 25, weight = 1f },
-                new UnitComposition { troopType = TroopType.Mercenaries, minCount = 10, maxCount = 20, weight = 1f },
-                new UnitComposition { troopType = TroopType.Crossbowmen, minCount = 8, maxCount = 15, weight = 1f }
+                new UnitComposition { troopType = TroopType.LightCavalry, minCount = 10, maxCount = 20, weight = 1f },
+                new UnitComposition { troopType = TroopType.MenAtArms, minCount = 20, maxCount = 30, weight = 1f },
+                new UnitComposition { troopType = TroopType.Mercenaries, minCount = 15, maxCount = 20, weight = 1f },
+                new UnitComposition { troopType = TroopType.Crossbowmen, minCount = 15, maxCount = 20, weight = 1f }
             }
         });
 

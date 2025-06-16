@@ -24,6 +24,9 @@ public class GameTimeManager : MonoBehaviour
 
     [SerializeField] private int currentSpeedLevel = 1; // 1, 2, 3, or 4
 
+    // Battle state
+    private bool isInPlayerBattle = false;
+
     // Current time
     private DateTime currentGameTime;
     private float timeAccumulator = 0f;
@@ -47,6 +50,7 @@ public class GameTimeManager : MonoBehaviour
     public int CurrentDay => currentGameTime.Day;
     public int CurrentHour => currentGameTime.Hour;
     public int CurrentMinute => currentGameTime.Minute;
+    public bool IsInPlayerBattle => isInPlayerBattle;
 
     // Time-dependent systems registry
     private List<ITimeDependent> timeDependentSystems = new List<ITimeDependent>();
@@ -174,6 +178,11 @@ public class GameTimeManager : MonoBehaviour
 
     public void TogglePause()
     {
+        if (isInPlayerBattle)
+        {
+            Debug.Log("Cannot manually pause/unpause during battle!");
+            return;
+        }
         if (isPaused)
             Resume();
         else
@@ -256,6 +265,10 @@ public class GameTimeManager : MonoBehaviour
             return "PAUSED";
         else
             return $"{currentSpeedLevel}x";
+    }
+    public void SetPlayerBattleState(bool inBattle)
+    {
+        isInPlayerBattle = inBattle;
     }
 }
 

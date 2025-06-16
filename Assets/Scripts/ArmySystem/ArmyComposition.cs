@@ -64,6 +64,7 @@ namespace ArmySystem
             excessHorses = startingHorses;
             totalFood = startingFood;
             faction = initFaction;
+
             if (GameTimeManager.Instance != null)
             {
                 GameTimeManager.Instance.RegisterTimeDependent(this);
@@ -333,19 +334,6 @@ namespace ArmySystem
                 }
             }
         }
-
-        // LOOKS FINE, CAN KEEP IF I WANT HORSES TO BE RECEIVED DIFFERENTLY
-        //private int GetHorsePriority(TroopType type)
-        //{
-        //    switch (type)
-        //    {
-        //        case TroopType.Knights: return 100;
-        //        case TroopType.MenAtArms: return 90;
-        //        case TroopType.LightCavalry: return 80;
-        //        case TroopType.Siege: return 70; // Need horses for equipment transport
-        //        default: return 0;
-        //    }
-        //}
 
         // LOOKS FINE
         public int GetTotalTroopCount()
@@ -745,31 +733,31 @@ namespace ArmySystem
             switch (type)
             {
                 case TroopType.PeasantLevy:
-                    armor = 5f; baseDefense = 2f; baseSoftAttack = 15f; baseHardAttack = 5f; baseMovementSpeed = 1.0f;
+                    armor = 5f; baseDefense = 2f; baseSoftAttack = 30f; baseHardAttack = 10f; baseMovementSpeed = 1.0f;
                     break;
                 case TroopType.Spearmen:
-                    armor = 20f; baseDefense = 5f; baseSoftAttack = 20f; baseHardAttack = 15f; baseMovementSpeed = 0.8f;
+                    armor = 20f; baseDefense = 4f; baseSoftAttack = 40f; baseHardAttack = 20f; baseMovementSpeed = 0.8f;
                     break;
                 case TroopType.Pikemen:
-                    armor = 25f; baseDefense = 8f; baseSoftAttack = 25f; baseHardAttack = 20f; baseMovementSpeed = 0.7f;
+                    armor = 25f; baseDefense = 6f; baseSoftAttack = 50f; baseHardAttack = 40f; baseMovementSpeed = 0.7f;
                     break;
                 case TroopType.Archers:
-                    armor = 10f; baseDefense = 3f; baseSoftAttack = 30f; baseHardAttack = 10f; baseMovementSpeed = 0.9f;
+                    armor = 10f; baseDefense = 2f; baseSoftAttack = 50f; baseHardAttack = 25f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.Crossbowmen:
-                    armor = 15f; baseDefense = 4f; baseSoftAttack = 25f; baseHardAttack = 25f; baseMovementSpeed = 0.9f;
+                    armor = 15f; baseDefense = 4f; baseSoftAttack = 45f; baseHardAttack = 45f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.LightCavalry:
-                    armor = 30f; baseDefense = 6f; baseSoftAttack = 35f; baseHardAttack = 20f; baseMovementSpeed = 1.4f;
+                    armor = 20f; baseDefense = 6f; baseSoftAttack = 60f; baseHardAttack = 20f; baseMovementSpeed = 1.4f;
                     break;
                 case TroopType.MenAtArms:
-                    armor = 60f; baseDefense = 10f; baseSoftAttack = 40f; baseHardAttack = 35f; baseMovementSpeed = 0.9f;
+                    armor = 40f; baseDefense = 8f; baseSoftAttack = 50f; baseHardAttack = 35f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.Knights:
-                    armor = 80f; baseDefense = 15f; baseSoftAttack = 50f; baseHardAttack = 45f; baseMovementSpeed = 1.2f;
+                    armor = 60f; baseDefense = 10f; baseSoftAttack = 50f; baseHardAttack = 45f; baseMovementSpeed = 1.2f;
                     break;
                 case TroopType.Mercenaries:
-                    armor = 40f; baseDefense = 7f; baseSoftAttack = 35f; baseHardAttack = 30f; baseMovementSpeed = 0.9f;
+                    armor = 40f; baseDefense = 8f; baseSoftAttack = 45f; baseHardAttack = 30f; baseMovementSpeed = 0.9f;
                     break;
                 case TroopType.Siege:
                     armor = 10f; baseDefense = 2f; baseSoftAttack = 5f; baseHardAttack = 60f; baseMovementSpeed = 0.5f;
@@ -954,7 +942,7 @@ namespace ArmySystem
             health = Mathf.Clamp(health, 10f, maxHealth);
 
             // Check for wounds
-            if (isWounded && health > 50f)
+            if (isWounded && health > 40f)
             {
                 isWounded = false;
                 woundSeverity = 0f;
@@ -1088,7 +1076,7 @@ namespace ArmySystem
         {
             health -= damage;
 
-            if (health <= 50f && !isWounded)
+            if (health <= 30f && !isWounded)
             {
                 isWounded = true;
                 int woundType = UnityEngine.Random.Range(0, 3);

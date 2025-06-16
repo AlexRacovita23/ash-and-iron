@@ -137,6 +137,19 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
             return false;
         }
 
+        // Check if army is in battle
+        if (BattleManager.Instance != null && controlledArmy != null)
+        {
+            var battles = BattleManager.Instance.GetAllBattles();
+            bool inBattle = battles.Any(b => b.initiator.originalArmy == controlledArmy ||
+                                             b.defender.originalArmy == controlledArmy);
+            if (inBattle)
+            {
+                Debug.Log($"Army {gameObject.name} cannot move while in battle!");
+                return false;
+            }
+        }
+
         if (!CanArmyMove())
         {
             Debug.Log($"Army {gameObject.name} cannot move right now");
@@ -190,6 +203,45 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
             Debug.Log($"No path found for {gameObject.name} to {targetCell.coordinates}");
             return false;
         }
+    }
+
+    public void StopMovementForBattle()
+    {
+        if (!isMoving && !isWaitingForMovementTime && movementPath.Count == 0)
+            return;
+
+        Debug.Log($"Army {gameObject.name} stopping all movement due to battle");
+
+        // Clear ALL future movement
+        movementPath.Clear();
+
+        // Stop any ongoing movement where we are
+        isMoving = false;
+        isWaitingForMovementTime = false;
+        visualMovementTimer = 0f;
+        currentTargetCell = null;
+
+        // Set army to stationary
+        OnMovementPathCompleted();
+
+        Debug.Log($"Army {gameObject.name} stopped at {currentCell?.coordinates}");
+    }
+
+    // Add cancel movement method for enemy armies
+    public void CancelAllMovement()
+    {
+        // Clear movement queue
+        movementPath.Clear();
+
+        // Stop any ongoing movement
+        isMoving = false;
+        isWaitingForMovementTime = false;
+        visualMovementTimer = 0f;
+
+        // Set army to stationary
+        OnMovementPathCompleted();
+
+        Debug.Log($"Army {gameObject.name} movement cancelled");
     }
 
     void MoveToNextCellInPath()

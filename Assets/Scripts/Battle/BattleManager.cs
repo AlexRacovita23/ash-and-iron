@@ -13,8 +13,19 @@ public class BattleManager : MonoBehaviour, ITimeDependent
     private List<Army> armiesWaitingForBattle = new List<Army>();
     private Dictionary<HexCell, List<Army>> armiesByLocation = new Dictionary<HexCell, List<Army>>();
 
+    // Track arrival order for determining initiator
+    private Dictionary<HexCell, List<Army>> arrivalOrderByLocation = new Dictionary<HexCell, List<Army>>();
+
     [Header("UI Reference")]
     public BattleUI battleUI;
+
+    [Header("UI Management")]
+    public PlayerArmyUI playerArmyUI;
+    public EnemyArmyUI enemyArmyUI;
+    public HexGridInteraction hexGridInteraction;
+
+    private bool isPlayerInBattle = false;
+    public bool IsPlayerInBattle => isPlayerInBattle;
 
     // Currently viewed battle
     private Battle currentViewedBattle;
@@ -68,6 +79,12 @@ public class BattleManager : MonoBehaviour, ITimeDependent
             armiesByLocation[location] = new List<Army>();
         }
         armiesByLocation[location].Add(army);
+        // Track arrival order
+        if (!arrivalOrderByLocation.ContainsKey(location))
+        {
+            arrivalOrderByLocation[location] = new List<Army>();
+        }
+        arrivalOrderByLocation[location].Add(army);
 
         // Check for battles at this location
         CheckForBattles(location);
@@ -83,6 +100,18 @@ public class BattleManager : MonoBehaviour, ITimeDependent
                 if (kvp.Value.Count == 0)
                 {
                     armiesByLocation.Remove(kvp.Key);
+                }
+            }
+        }
+        // Also remove from arrival order tracking
+        foreach (var kvp in arrivalOrderByLocation.ToList())
+        {
+            if (kvp.Value.Contains(army))
+            {
+                kvp.Value.Remove(army);
+                if (kvp.Value.Count == 0)
+                {
+                    arrivalOrderByLocation.Remove(kvp.Key);
                 }
             }
         }
@@ -166,6 +195,12 @@ public class BattleManager : MonoBehaviour, ITimeDependent
                     if (battle == currentViewedBattle && battleUI != null)
                     {
                         battleUI.UpdateBattleDisplay();
+
+                        // PAUSE TIME again for player to select new tactics
+                        if (GameTimeManager.Instance != null && battle.isActive)
+                        {
+                            GameTimeManager.Instance.Pause();
+                        }
                     }
 
                     // Remove finished battles
@@ -224,23 +259,84 @@ public class BattleManager : MonoBehaviour, ITimeDependent
 
     private void StartBattle(Army army1, Army army2, HexCell location)
     {
-        // Determine initiator (for now, random)
-        Army initiator = UnityEngine.Random.value > 0.5f ? army1 : army2;
-        Army defender = initiator == army1 ? army2 : army1;
+        // Stop any ongoing movements at current position
+        if (army1 == ArmyManager.Instance.GetPlayerArmy())
+        {
+            var playerPathfinding = ArmyManager.Instance.playerCharacter?.GetComponent<HexPathfindingController>();
+            playerPathfinding?.StopMovementForBattle();
+        }
+        else
+        {
+            // Find enemy army GameObject and stop movement
+            var enemyObj = EnemyArmyManager.Instance?.GetEnemyArmyGameObject(army1);
+            if (enemyObj != null)
+            {
+                var enemyPathfinding = enemyObj.GetComponent<EnemyPathfindingController>();
+                enemyPathfinding?.StopMovementForBattle();
+            }
+        }
+
+        if (army2 == ArmyManager.Instance.GetPlayerArmy())
+        {
+            var playerPathfinding = ArmyManager.Instance.playerCharacter?.GetComponent<HexPathfindingController>();
+            playerPathfinding?.StopMovementForBattle();
+        }
+        else
+        {
+            // Find enemy army GameObject and stop movement
+            var enemyObj = EnemyArmyManager.Instance?.GetEnemyArmyGameObject(army2);
+            if (enemyObj != null)
+            {
+                var enemyPathfinding = enemyObj.GetComponent<EnemyPathfindingController>();
+                enemyPathfinding?.StopMovementForBattle();
+            }
+        }
+
+        // Determine initiator based on arrival order
+        Army initiator = army1;
+        Army defender = army2;
+
+        if (arrivalOrderByLocation.ContainsKey(location))
+        {
+            var arrivalOrder = arrivalOrderByLocation[location];
+            int army1Index = arrivalOrder.IndexOf(army1);
+            int army2Index = arrivalOrder.IndexOf(army2);
+
+            // The army that arrived second (higher index) is the initiator
+            if (army2Index > army1Index)
+            {
+                initiator = army2;
+                defender = army1;
+                Debug.Log($"{army2.armyName} arrived second and initiates the battle against {army1.armyName}");
+            }
+            else
+            {
+                initiator = army1;
+                defender = army2;
+                Debug.Log($"{army1.armyName} arrived second and initiates the battle against {army2.armyName}");
+            }
+        }
 
         var battle = new Battle(initiator, defender, location);
         activeBattles.Add(battle);
 
-        Debug.Log($"Battle started between {army1.armyName} and {army2.armyName} at {location.coordinates}!");
-
-        // Set movement state to stationary during battle
-        army1.SetMovementState(MovementState.Stationary);
-        army2.SetMovementState(MovementState.Stationary);
+        Debug.Log($"Battle started! {initiator.armyName} (initiator) vs {defender.armyName} (defender) at {location.coordinates}!");
 
         // Open battle UI if player is involved
         if (army1 == ArmyManager.Instance.GetPlayerArmy() || army2 == ArmyManager.Instance.GetPlayerArmy())
         {
+            isPlayerInBattle = true;
+            // Close UI panels when battle starts
+            CloseUIForBattle();
+
             ShowBattleUI(battle);
+
+            // PAUSE TIME when player battle starts
+            if (GameTimeManager.Instance != null)
+            {
+                GameTimeManager.Instance.SetPlayerBattleState(true);
+                GameTimeManager.Instance.Pause();
+            }
         }
     }
 
@@ -253,18 +349,34 @@ public class BattleManager : MonoBehaviour, ITimeDependent
         var army1 = battle.initiator.originalArmy;
         var army2 = battle.defender.originalArmy;
 
+        // Check if armies should be removed
+        bool army1Defeated = battle.initiator.GetActiveTroopCount() == 0 ||
+                            army1.GetTotalTroopCount() == 0;
+        bool army2Defeated = battle.defender.GetActiveTroopCount() == 0 ||
+                            army2.GetTotalTroopCount() == 0;
+
         // Remove defeated/retreated armies from location
-        if (battle.initiator.GetActiveTroopCount() == 0 || ShouldArmyRetreat(battle.initiator))
+        if (army1Defeated || ShouldArmyRetreat(battle.initiator))
         {
             RemoveArmyFromLocation(army1);
-            // The retreat movement is handled in Battle.ApplyBattleResults()
+
+            // If army is completely defeated, remove it from the game
+            if (army1Defeated)
+            {
+                RemoveDefeatedArmy(army1);
+            }
         }
 
-        if (battle.defender.GetActiveTroopCount() == 0 || ShouldArmyRetreat(battle.defender))
+        if (army2Defeated || ShouldArmyRetreat(battle.defender))
         {
             RemoveArmyFromLocation(army2);
-        }
 
+            // If army is completely defeated, remove it from the game
+            if (army2Defeated)
+            {
+                RemoveDefeatedArmy(army2);
+            }
+        }
         // Check if any waiting armies can now fight
         CheckForBattles(location);
 
@@ -274,6 +386,79 @@ public class BattleManager : MonoBehaviour, ITimeDependent
             if (battleUI != null)
                 battleUI.HideBattlePanel();
             currentViewedBattle = null;
+
+            var playerArmy = ArmyManager.Instance.GetPlayerArmy();
+            if (army1 == playerArmy || army2 == playerArmy)
+            {
+                // Player battle ended - re-enable UI
+                isPlayerInBattle = false;
+            }
+
+            // RESUME TIME when battle ends
+            if (GameTimeManager.Instance != null)
+            {
+                GameTimeManager.Instance.SetPlayerBattleState(false);
+                GameTimeManager.Instance.Resume();
+            }
+        }
+    }
+    private void CloseUIForBattle()
+    {
+        // Close PlayerArmyUI main panel and sub-panels
+        if (playerArmyUI != null)
+        {
+            if (playerArmyUI.mainPanel != null)
+                playerArmyUI.mainPanel.SetActive(false);
+
+            if (playerArmyUI.allTroopsPanel != null)
+                playerArmyUI.allTroopsPanel.SetActive(false);
+        }
+
+        // Close EnemyArmyUI panels
+        if (enemyArmyUI != null)
+        {
+            if (enemyArmyUI.quickInfoPanel != null)
+                enemyArmyUI.quickInfoPanel.SetActive(false);
+
+            if (enemyArmyUI.detailedInfoPanel != null)
+                enemyArmyUI.detailedInfoPanel.SetActive(false);
+
+            // Clear selected army so it doesn't interfere
+            enemyArmyUI.HideQuickInfoFromExternalClick();
+        }
+
+        // Close HexGridInteraction cell info panel
+        if (hexGridInteraction != null)
+        {
+            if (hexGridInteraction.cellInfoPanel != null)
+                hexGridInteraction.cellInfoPanel.SetActive(false);
+        }
+    }
+    public bool CanOpenUI()
+    {
+        return !isPlayerInBattle;
+    }
+
+    private void RemoveDefeatedArmy(Army defeatedArmy)
+    {
+        // Don't remove player army
+        if (defeatedArmy == ArmyManager.Instance.GetPlayerArmy())
+        {
+            Debug.Log("Player army defeated but not removed from game");
+            return;
+        }
+
+        // Remove enemy army from the game
+        if (EnemyArmyManager.Instance != null)
+        {
+            EnemyArmyManager.Instance.RemoveEnemyArmy(defeatedArmy);
+            Debug.Log($"Enemy army {defeatedArmy.armyName} has been completely defeated and removed from the game!");
+        }
+
+        // Unregister from time manager
+        if (GameTimeManager.Instance != null)
+        {
+            GameTimeManager.Instance.UnregisterTimeDependent(defeatedArmy);
         }
     }
 
@@ -291,7 +476,6 @@ public class BattleManager : MonoBehaviour, ITimeDependent
     public void OnPause() { }
     public void OnResume() { }
 
-    // Public methods for UI
     public void SelectTacticForCurrentBattle(BattleArmy army, BattleTactic tactic)
     {
         if (currentViewedBattle != null && currentViewedBattle.isActive)
@@ -299,6 +483,19 @@ public class BattleManager : MonoBehaviour, ITimeDependent
             army.currentTactic = tactic;
             army.hasSelectedTactic = true;
             Debug.Log($"{army.originalArmy.armyName} selected tactic: {tactic}");
+
+            // Check if both armies have selected tactics (or if it's AI turn)
+            bool bothSelected = currentViewedBattle.initiator.hasSelectedTactic &&
+                               currentViewedBattle.defender.hasSelectedTactic;
+
+            if (bothSelected)
+            {
+                // RESUME TIME for 30 minutes when both have selected
+                if (GameTimeManager.Instance != null)
+                {
+                    GameTimeManager.Instance.Resume();
+                }
+            }
         }
     }
 

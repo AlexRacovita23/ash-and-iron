@@ -65,6 +65,13 @@ public class EnemyArmyUI : MonoBehaviour
 
     void HandleEnemyArmyClick()
     {
+        // Check if player is in battle - if so, don't allow opening enemy UI
+        if (BattleManager.Instance != null && !BattleManager.Instance.CanOpenUI())
+        {
+            Debug.Log("Cannot inspect enemy armies during battle!");
+            return;
+        }
+
         // Check if we clicked on UI first - if so, don't process army clicks
         if (EventSystem.current.IsPointerOverGameObject())
         {
@@ -90,8 +97,6 @@ public class EnemyArmyUI : MonoBehaviour
                 SelectEnemyArmy(clickedArmy);
             }
         }
-        // Only hide if we specifically clicked on the army sprite, not elsewhere
-        // Remove the else clause that was hiding on any click
     }
 
     EnemyArmyController FindEnemyArmyAtPosition(Vector3 worldPosition)

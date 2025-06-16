@@ -54,6 +54,12 @@ public class HexGridInteraction : MonoBehaviour
 
     void HandleCellSelection()
     {
+        // Check if player is in battle - if so, don't allow cell selection
+        if (BattleManager.Instance != null && !BattleManager.Instance.CanOpenUI())
+        {
+            Debug.Log("Cannot inspect hex cells during battle!");
+            return;
+        }
         // Get mouse position in world space
         Vector3 mouseWorldPos = mainCamera.ScreenToWorldPoint(Input.mousePosition);
         mouseWorldPos.z = 0; // Ensure we're on the 2D plane
