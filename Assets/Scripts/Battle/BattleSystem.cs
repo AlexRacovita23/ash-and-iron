@@ -819,6 +819,20 @@ namespace ArmySystem
 
             // Apply battle results
             ApplyBattleResults();
+
+            var playerArmy = ArmyManager.Instance?.GetPlayerArmy();
+            if (playerArmy != null)
+            {
+                // Check if player army was completely wiped out in battle
+                var aliveTroops = playerArmy.units.SelectMany(u => u.troops)
+                    .Where(t => t.status == TroopStatus.Active);
+
+                if (!aliveTroops.Any())
+                {
+                    // Delay the defeat trigger slightly to allow battle UI to close
+                    GameStateManager.Instance?.Invoke(nameof(GameStateManager.TriggerDefeat), 1f);
+                }
+            }
         }
 
         private void AwardBattleSurvivalExperience(BattleArmy army, bool isWinner)
