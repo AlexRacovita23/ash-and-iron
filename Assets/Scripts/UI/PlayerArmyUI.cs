@@ -96,7 +96,7 @@ public class PlayerArmyUI : MonoBehaviour
 
         // Close panels buttons
         if (closeAllTroopsButton)
-            closeAllTroopsButton.onClick.AddListener(() => allTroopsPanel.SetActive(false));
+            closeAllTroopsButton.onClick.AddListener(CloseAllTroopsPanel);
     }
 
     void Update()
@@ -137,7 +137,12 @@ public class PlayerArmyUI : MonoBehaviour
             Debug.Log("Cannot open army panel during battle!");
             return;
         }
-        if (mainPanel)
+        if (allTroopsPanel != null && allTroopsPanel.activeSelf)
+        {
+            // If troops panel is open, close it and show main panel
+            CloseAllTroopsPanel();
+        }
+        else if (mainPanel != null)
         {
             bool isActive = mainPanel.activeSelf;
             mainPanel.SetActive(!isActive);
@@ -257,12 +262,31 @@ public class PlayerArmyUI : MonoBehaviour
         // Fatigue growth prediction
         if (fatigueGrowthText)
         {
+            // Calculate average effective fatigue change considering horses
             float fatigueChange = playerArmy.fatigueChange;
+            float totalEffectiveFatigueChange = 0f;
+            int troopCount = 0;
+
             string growthText;
 
             if (playerArmy.movementState == MovementState.Marching)
             {
-                growthText = $"Fatigue Growth: +{fatigueChange:F1}/hour";
+                foreach (var troop in allTroops)
+                {
+                    float effectiveFatigueChange = playerArmy.fatigueChange;
+
+                    // Apply same horse logic as AddFatigue method
+                    if (troop.hasHorse)
+                    {
+                        effectiveFatigueChange *= (1f - troop.horseFatigueReduction);
+                    }
+
+                    totalEffectiveFatigueChange += effectiveFatigueChange;
+                    troopCount++;
+                }
+                float avgEffectiveFatigueChange = troopCount > 0 ? totalEffectiveFatigueChange / troopCount : playerArmy.fatigueChange;
+
+                growthText = $"Fatigue Growth: +{avgEffectiveFatigueChange:F1}/hour";
                 fatigueGrowthText.color = Color.red;
             }
             else
@@ -489,8 +513,17 @@ public class PlayerArmyUI : MonoBehaviour
                 button.onClick.AddListener(() => ShowIndividualTroopDetails(capturedTroop));
             }
         }
-
+        if (mainPanel) mainPanel.SetActive(false);
         allTroopsPanel.SetActive(true);
+    }
+
+    void CloseAllTroopsPanel()
+    {
+        if (allTroopsPanel) allTroopsPanel.SetActive(false);
+        if (mainPanel) mainPanel.SetActive(true);
+
+        // Update display when returning to main panel
+        UpdateDisplay();
     }
 
     void ShowIndividualTroopDetails(Troop troop)

@@ -32,6 +32,12 @@ public class BattleUI : MonoBehaviour
     public Transform playerNextTacticsContent; // Content object inside the scroll view
     public GameObject tacticButtonPrefab; // Prefab for tactic buttons
 
+    [Header("Tactic Confirmation Panel")]
+    public GameObject tacticConfirmationPanel;
+    public TextMeshProUGUI tacticNameText;
+    public TextMeshProUGUI tacticDescriptionText;
+    public Button confirmTacticButton;
+
     [Header("Tactic Button Customization")]
     public Color availableTacticColor = Color.white;
     public Color disabledTacticTextColor = Color.gray;
@@ -48,10 +54,21 @@ public class BattleUI : MonoBehaviour
 
     // Store initial tactics available at battle start
     private List<BattleTactic> initialAvailableTactics = new List<BattleTactic>();
+    // Store currently selected tactic for confirmation
+    private BattleTactic? pendingTactic = null;
 
     void Start()
     {
         HideBattlePanel();
+        SetupConfirmationPanel();
+    }
+    private void SetupConfirmationPanel()
+    {
+        if (tacticConfirmationPanel != null)
+            tacticConfirmationPanel.SetActive(false);
+
+        if (confirmTacticButton != null)
+            confirmTacticButton.onClick.AddListener(ConfirmTacticSelection);
     }
 
     public void ShowBattle(Battle battle)
@@ -80,6 +97,11 @@ public class BattleUI : MonoBehaviour
         // Store initial tactics available at battle start
         initialAvailableTactics = GetAvailableTactics(playerBattleArmy);
 
+        if (!isPlayerInitiator && !enemyBattleArmy.hasSelectedTactic)
+        {
+            SelectAITactic();
+        }
+
         Canvas.ForceUpdateCanvases();
         UpdateBattleDisplay();
         UpdateBattleLog();
@@ -96,8 +118,21 @@ public class BattleUI : MonoBehaviour
         UpdateArmySummary(enemyBattleArmy, enemyArmySummaryText);
 
         // Update tactic selection availability
-        bool canSelectTactic = (isPlayerInitiator && !playerBattleArmy.hasSelectedTactic) ||
-                             (!isPlayerInitiator && enemyBattleArmy.hasSelectedTactic && !playerBattleArmy.hasSelectedTactic);
+        //bool canSelectTactic = (isPlayerInitiator && !playerBattleArmy.hasSelectedTactic) ||
+        //                     (!isPlayerInitiator && enemyBattleArmy.hasSelectedTactic && !playerBattleArmy.hasSelectedTactic);
+
+        bool canSelectTactic = false;
+
+        if (isPlayerInitiator)
+        {
+            // Player initiated: player goes first, then enemy
+            canSelectTactic = !playerBattleArmy.hasSelectedTactic;
+        }
+        else
+        {
+            // Enemy initiated: enemy goes first, then player
+            canSelectTactic = enemyBattleArmy.hasSelectedTactic && !playerBattleArmy.hasSelectedTactic;
+        }
 
         if (canSelectTactic)
         {
@@ -329,7 +364,7 @@ public class BattleUI : MonoBehaviour
         if (button != null)
         {
             button.onClick.RemoveAllListeners();
-            button.onClick.AddListener(() => SelectTactic(tactic));
+            button.onClick.AddListener(() => ShowTacticConfirmation(tactic));
             button.interactable = true;
 
             // Set available color
@@ -338,6 +373,140 @@ public class BattleUI : MonoBehaviour
             colors.highlightedColor = Color.Lerp(availableTacticColor, Color.white, 0.1f);
             colors.pressedColor = Color.Lerp(availableTacticColor, Color.black, 0.1f);
             button.colors = colors;         
+        }
+    }
+
+    // Show tactic confirmation panel
+    void ShowTacticConfirmation(BattleTactic tactic)
+    {
+        // If clicking the same tactic again, hide the panel
+        if (pendingTactic == tactic && tacticConfirmationPanel != null && tacticConfirmationPanel.activeSelf)
+        {
+            HideTacticConfirmation();
+            return;
+        }
+
+        pendingTactic = tactic;
+
+        if (tacticConfirmationPanel != null)
+        {
+            // Hide tactics history panel and show confirmation panel
+            if (playerTacticsHistoryScrollView != null)
+            {
+                CanvasGroup historyCanvasGroup = playerTacticsHistoryScrollView.GetComponent<CanvasGroup>();
+                if (historyCanvasGroup == null)
+                    historyCanvasGroup = playerTacticsHistoryScrollView.gameObject.AddComponent<CanvasGroup>();
+
+                historyCanvasGroup.alpha = 0f;
+                historyCanvasGroup.interactable = false;
+                historyCanvasGroup.blocksRaycasts = false;
+            }
+
+            tacticConfirmationPanel.SetActive(true);
+
+            // Update tactic information
+            if (tacticNameText != null)
+                tacticNameText.text = GetTacticDisplayName(tactic);
+
+            if (tacticDescriptionText != null)
+                tacticDescriptionText.text = GetTacticHighLevelDescription(tactic);
+        }
+    }
+
+    // Hide tactic confirmation panel
+    void HideTacticConfirmation()
+    {
+
+        if (tacticConfirmationPanel != null)
+            tacticConfirmationPanel.SetActive(false);
+
+        if (playerTacticsHistoryScrollView != null)
+        {
+            CanvasGroup historyCanvasGroup = playerTacticsHistoryScrollView.GetComponent<CanvasGroup>();
+            if (historyCanvasGroup != null)
+            {
+                historyCanvasGroup.alpha = 1f;
+                historyCanvasGroup.interactable = true;
+                historyCanvasGroup.blocksRaycasts = true;
+            }
+        }
+
+        // Show tactics history panel again
+        if (playerTacticsHistoryScrollView != null)
+            playerTacticsHistoryScrollView.gameObject.SetActive(true);
+    }
+
+    // Confirm tactic selection
+    void ConfirmTacticSelection()
+    {
+        if (pendingTactic.HasValue)
+        {
+            SelectTactic(pendingTactic.Value);
+            HideTacticConfirmation();
+        }
+    }
+
+    // Cancel tactic selection
+    void CancelTacticSelection()
+    {
+        HideTacticConfirmation();
+    }
+
+    // Get high-level description for tactics
+    string GetTacticHighLevelDescription(BattleTactic tactic)
+    {
+        switch (tactic)
+        {
+            case BattleTactic.SkirmishFocus:
+                return "Your skirmishers will engage the enemy with ranged attacks while your main forces hold position. " +
+                       "Effective against enemy formations but vulnerable to cavalry charges.";
+
+            case BattleTactic.InfantryAssault:
+                return "Your infantry will lead a direct assault on enemy lines with cavalry and skirmisher support. " +
+                       "High damage potential but exposes troops to enemy fire.";
+
+            case BattleTactic.CavalryCharge:
+                return "Your cavalry will charge enemy lines while infantry follows up and skirmishers provide support. " +
+                       "Devastating against weak formations but costly if the charge fails.";
+
+            case BattleTactic.AllOutAttack:
+                return "All your forces will attack aggressively, maximizing damage but taking increased casualties. " +
+                       "High risk, high reward - use when desperate or overwhelming the enemy.";
+
+            case BattleTactic.DefensiveLine:
+                return "Your troops will form defensive positions, reducing incoming damage while limiting offensive capability. " +
+                       "Good for weathering enemy assaults and conserving strength.";
+
+            case BattleTactic.SkirmishAndRetreat:
+                return "Skirmishers will harass the enemy while your main forces prepare for organized withdrawal. " +
+                       "Useful when outmatched or buying time.";
+
+            case BattleTactic.ShieldWall:
+                return "Infantry will form a strong defensive wall while other troops provide support from behind. " +
+                       "Excellent defense against charges but limited mobility and offensive power.";
+
+            case BattleTactic.HammerAndAnvil:
+                return "Infantry will hold enemy attention while cavalry strikes from the flanks and skirmishers suppress. " +
+                       "Classic combined arms tactic requiring good coordination.";
+
+            case BattleTactic.FeintedRetreat:
+                return "Your forces will fake a retreat to lure enemies into a disadvantageous position before counter-attacking. " +
+                       "Risky but can devastate pursuing enemies.";
+
+            case BattleTactic.OrderedRetreat:
+                return "Your forces will conduct an organized withdrawal with skirmishers covering the retreat. " +
+                       "Minimizes casualties when retreat is necessary.";
+
+            case BattleTactic.FullRetreat:
+                return "All forces will immediately withdraw from the battlefield. " +
+                       "Saves lives but ensures defeat and potential pursuit by enemy forces.";
+
+            case BattleTactic.Hold:
+                return "Your troops will maintain their current positions without aggressive action. " +
+                       "Neutral stance that conserves strength while waiting for opportunities.";
+
+            default:
+                return "A tactical maneuver with unknown effects.";
         }
     }
 
@@ -510,6 +679,7 @@ public class BattleUI : MonoBehaviour
     {
         if (battlePanel) battlePanel.SetActive(false);
         ClearTacticButtons();
+        HideTacticConfirmation();
         currentBattle = null;
 
         // Clear stored initial tactics for next battle

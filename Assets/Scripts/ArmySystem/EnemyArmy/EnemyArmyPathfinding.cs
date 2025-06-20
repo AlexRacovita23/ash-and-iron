@@ -33,7 +33,7 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
 
     // Fog of War properties
     [Header("Fog of War")]
-    public int visionRange = 1;
+    public int visionRange = 3;
     private HashSet<HexCell> revealedCells = new HashSet<HexCell>();
 
     // Reference to army for movement calculations
@@ -314,7 +314,7 @@ public class EnemyPathfindingController : MonoBehaviour, ITimeDependent
         isWaitingForMovementTime = true;
         isMoving = false;
 
-        Debug.Log($"Army {gameObject.name} marching to {targetCell.coordinates}. Duration: {movementMinutes} minutes. Will arrive at {movementEndTime:HH:mm}");
+        //Debug.Log($"Army {gameObject.name} marching to {targetCell.coordinates}. Duration: {movementMinutes} minutes. Will arrive at {movementEndTime:HH:mm}");
     }
 
     float CalculateAdjustedMovementTime(HexCell targetCell)

@@ -132,7 +132,7 @@ public class TimeUIController : MonoBehaviour
         }
 
         // Tab to cycle through speeds
-        if (Input.GetKeyDown(KeyCode.Tab))
+        if (Input.GetKeyDown(KeyCode.BackQuote))
         {
             GameTimeManager.Instance?.ToggleSpeed();
         }

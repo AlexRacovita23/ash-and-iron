@@ -26,7 +26,7 @@ Transform:
   m_GameObject: {fileID: 4942638670218895861}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.075, y: 0.5, z: 0}
+  m_LocalPosition: {x: 0, y: 0.5, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -155,6 +155,7 @@ MonoBehaviour:
   enemyArmy:
     armyID: 0
     armyName: 
+    faction: 2
     excessHorses: 0
     armyMedicModifier: 1
     armyCampQuality: 1
@@ -169,7 +170,10 @@ MonoBehaviour:
     recentLosses: 0
   spriteRenderer: {fileID: 8061062607312234678}
   enableAI: 0
-  aiDecisionInterval: 300
+  aiDecisionIntervalMinutes: 180
+  maxDistanceFromSpawn: 3
+  movementChance: 0.7
+  restChance: 0.3
 --- !u!212 &8061062607312234678
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -214,7 +218,7 @@ SpriteRenderer:
   m_SortingLayerID: -657283299
   m_SortingLayer: 6
   m_SortingOrder: 1
-  m_Sprite: {fileID: 21300000, guid: 0dcbab247a5f584439ec4c70b46f9cd0, type: 3}
+  m_Sprite: {fileID: 21300000, guid: c74a879a2ef0a1745920deeaf077a38c, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -262,7 +266,7 @@ BoxCollider2D:
   m_Offset: {x: 0, y: 0}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0.5, y: 0.25}
+    pivot: {x: 0.5, y: 0.1}
     oldSize: {x: 1, y: 1.939394}
     newSize: {x: 1, y: 1.939394}
     adaptiveTilingThreshold: 0.5

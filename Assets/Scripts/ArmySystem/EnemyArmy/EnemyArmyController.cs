@@ -16,9 +16,8 @@ public class EnemyArmyController : MonoBehaviour
     public bool enableAI = true; // Enable simple movement AI
     public float aiDecisionIntervalMinutes = 180f; // Make decisions every 3 game hours
     public int maxDistanceFromSpawn = 3; // Maximum distance from spawn point
-    public float movementChance = 0.7f; // 60% chance to move when making decision
-    public float restChance = 0.3f; // 30% chance to rest (do nothing)
-                                    // 10% chance for other behaviors (future expansion)
+    public float movementChance = 0.8f; // 60% chance to move when making decision
+    public float restChance = 0.2f; // 30% chance to rest (do nothing)
 
     private HexCell spawnLocation; // Remember where this army spawned
     private float lastAIDecisionTimeMinutes = 0f;
@@ -59,6 +58,7 @@ public class EnemyArmyController : MonoBehaviour
         {
             GameTimeManager.Instance.RegisterTimeDependent(enemyArmy);
         }
+        enableAI = true;
 
         Debug.Log($"Enemy army '{enemyArmy.armyName}' initialized at {startingLocation.coordinates}");
     }
@@ -69,8 +69,13 @@ public class EnemyArmyController : MonoBehaviour
         if (enableAI && GameTimeManager.Instance != null && !GameTimeManager.Instance.IsPaused)
         {
             float currentGameTime = (float)GameTimeManager.Instance.CurrentGameTime.TimeOfDay.TotalMinutes;
-
-            if (currentGameTime - lastAIDecisionTimeMinutes >= aiDecisionIntervalMinutes)
+            float timeDifference = currentGameTime - lastAIDecisionTimeMinutes;
+            if (timeDifference < 0)
+            {
+                // Day rolled over, add 24 hours worth of minutes
+                timeDifference += 1440f; // 24 * 60 = 1440 minutes
+            }
+            if (timeDifference >= aiDecisionIntervalMinutes)
             {
                 //Basic AI decision making, just moving around a point
                 MakeBasicAIDecision();
@@ -98,7 +103,7 @@ public class EnemyArmyController : MonoBehaviour
             enemyArmy.currentLocation = newCell;
             currentLocation = newCell;
 
-            Debug.Log($"Enemy army '{enemyArmy.armyName}' moved to {newCell.coordinates}");
+            //Debug.Log($"Enemy army '{enemyArmy.armyName}' moved to {newCell.coordinates}");
         }
     }
 
@@ -194,7 +199,7 @@ public class EnemyArmyController : MonoBehaviour
         {
             // Random movement within allowed area
             targetCell = validMoves[Random.Range(0, validMoves.Count)];
-            Debug.Log($"{enemyArmy?.armyName}: Moving randomly to {targetCell.coordinates}");
+            //Debug.Log($"{enemyArmy?.armyName}: Moving randomly to {targetCell.coordinates}");
         }
 
         // Execute movement
@@ -203,7 +208,7 @@ public class EnemyArmyController : MonoBehaviour
             bool success = pathfindingController.MoveToCell(targetCell);
             if (!success)
             {
-                Debug.Log($"{enemyArmy?.armyName}: Failed to move to {targetCell.coordinates}");
+                //Debug.Log($"{enemyArmy?.armyName}: Failed to move to {targetCell.coordinates}");
             }
         }
         else
@@ -223,13 +228,13 @@ public class EnemyArmyController : MonoBehaviour
         float avgMorale = allTroops.Average(t => t.morale);
 
         // Don't move if too exhausted or demoralized
-        if (avgFatigue > 20f)
+        if (avgFatigue > 60f)
         {
             Debug.Log($"{enemyArmy?.armyName}: Army too exhausted (fatigue: {avgFatigue:F1})");
             return false;
         }
 
-        if (avgMorale < 25f)
+        if (avgMorale < 20f)
         {
             Debug.Log($"{enemyArmy?.armyName}: Army morale too low (morale: {avgMorale:F1})");
             return false;

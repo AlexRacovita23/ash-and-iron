@@ -38,7 +38,7 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
     // Fog of War properties
     [Header("Fog of War")]
     public Tilemap fogOfWar;
-    public int visionRange = 1;
+    public int visionRange = 3;
     private HashSet<HexCell> revealedCells = new HashSet<HexCell>();
 
     // Pathfinding visualization
@@ -160,6 +160,12 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
                 return;
             }
         }
+        if (EventTileManager.Instance != null && EventTileManager.Instance.IsEventActive())
+        {
+            Debug.Log("Cannot move while event is active!");
+            return;
+        }
+
 
         // Check if army can move
         if (!CanArmyMove())
@@ -636,6 +642,11 @@ public class HexPathfindingController : MonoBehaviour, ITimeDependent
             }
         }
         AddMovementEffectsToArmy(newCell);
+        // Check for event tiles
+        if (EventTileManager.Instance != null)
+        {
+            EventTileManager.Instance.CheckForEventTile(newCell);
+        }
     }
 
     void AddMovementEffectsToArmy(HexCell destination)

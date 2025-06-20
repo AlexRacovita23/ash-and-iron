@@ -4,7 +4,6 @@ using TMPro;
 using System.Collections.Generic;
 using System.Linq;
 using ArmySystem;
-using static UnityEditor.FilePathAttribute;
 
 public class ArmyManager : MonoBehaviour
 {

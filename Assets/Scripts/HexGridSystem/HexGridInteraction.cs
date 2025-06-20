@@ -104,15 +104,15 @@ public class HexGridInteraction : MonoBehaviour
             cellInfoPanel.SetActive(true);
 
             // Ensure the panel is actually visible in the hierarchy
-            Debug.Log("Cell info panel active state: " + cellInfoPanel.activeSelf);
+            //Debug.Log("Cell info panel active state: " + cellInfoPanel.activeSelf);
         }
         else
         {
-            Debug.LogError("Cannot show cell info panel - reference is null");
+            //Debug.LogError("Cannot show cell info panel - reference is null");
         }
 
         // Log for debugging
-        Debug.Log($"Selected cell: {cell.coordinates}, Type: {cell.tilemapType}, Walkable: {cell.isWalkable}");
+        //Debug.Log($"Selected cell: {cell.coordinates}, Type: {cell.tilemapType}, Walkable: {cell.isWalkable}");
     }
     void DeselectCell()
     {
@@ -151,7 +151,6 @@ public class HexGridInteraction : MonoBehaviour
                               $"Elevation: {selectedCell.elevation}\n" +
                               $"Walkable: {selectedCell.isWalkable}\n" +
                               $"Movement Cost: {selectedCell.movementCost}\n" +
-                              $"Resources: {selectedCell.resourceAmount}\n" +
                               $"Defense: {selectedCell.defenseBonus}\n";
             for(int i = 0; i < selectedCell.neighbors.Length; i++)
             {

@@ -87,7 +87,7 @@ public class EnemyArmyManager : MonoBehaviour
         // Determine number of armies to spawn
         //int armiesToSpawn = Random.Range(minEnemyArmies, maxEnemyArmies + 1);
         //armiesToSpawn = Mathf.Min(armiesToSpawn, spawnLocations.Count);
-        int armiesToSpawn = 3; // Fixed for testing, can be randomized later
+        int armiesToSpawn = 4; // Fixed for testing, can be randomized later
 
         // Spawn armies
         for (int i = 0; i < armiesToSpawn; i++)

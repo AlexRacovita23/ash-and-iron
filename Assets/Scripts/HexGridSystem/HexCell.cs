@@ -18,7 +18,6 @@ public class HexCell : MonoBehaviour
     public bool isRevealed = false;
 
     // Resources and gameplay properties
-    public int resourceAmount;
     public float movementCost = 1f;
     public int defenseBonus = 0;
 
@@ -190,6 +189,7 @@ public enum TilemapType
     Hill,
     Mountain,
     ImpassableMountain,
+    Structure,
     Base
 }
 

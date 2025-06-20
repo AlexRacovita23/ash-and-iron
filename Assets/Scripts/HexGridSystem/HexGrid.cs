@@ -11,6 +11,9 @@ public class HexGrid : MonoBehaviour
     public Tilemap impassableMountainTilemap;
     public Tilemap baseTilemap;
 
+    [Header("Impassable Tile Sprites")]
+    public List<TileBase> impassableTiles = new List<TileBase>();
+
     // Debug visualization
     public bool showDebugLabels = true;
     public Transform debugLabelsParent;
@@ -95,6 +98,8 @@ public class HexGrid : MonoBehaviour
                 // Check if there's a tile at this position
                 if (tilemap.HasTile(tilePos))
                 {
+                    TileBase tile = tilemap.GetTile(tilePos);
+
                     // Convert to hex coordinates (assuming pointy-top hex grid)
                     HexCoordinates hexCoord = ConvertToHexCoordinates(tilePos);
 
@@ -106,6 +111,13 @@ public class HexGrid : MonoBehaviour
                     // Initialize the cell
                     cell.Initialize(type, tilePos, hexCoord);
                     cell.SetTilemap(tilemap);
+
+                    if (IsImpassableTile(tile))
+                    {
+                        cell.isWalkable = false;
+                        cell.movementCost = 0f; // No movement through impassable tiles
+                        Debug.Log($"Marked cell at {hexCoord} as impassable due to specific tile sprite");
+                    }
 
                     // Add to collections
                     cellsByPosition[tilePos] = cell;
@@ -123,9 +135,18 @@ public class HexGrid : MonoBehaviour
         }
     }
 
+
+    bool IsImpassableTile(TileBase tile)
+    {
+        if (tile == null || impassableTiles == null || impassableTiles.Count == 0)
+            return false;
+
+        // Check if this tile is in our list of impassable tiles
+        return impassableTiles.Contains(tile);
+    }
+
     HexCoordinates ConvertToHexCoordinates(Vector3Int tilePos)
     {
-        // Assuming you're using an offset coordinate system (odd-q or even-q)
         // Convert from offset coords to axial coords
         int q = tilePos.x - (tilePos.y - (tilePos.y & 1)) / 2;
         int r = tilePos.y;

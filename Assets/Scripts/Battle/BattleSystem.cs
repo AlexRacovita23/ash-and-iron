@@ -132,7 +132,7 @@ namespace ArmySystem
         { BattleTactic.FeintedRetreat, new TacticData {
             infantry = new TroopBehavior(0.4f, false, false, true, 0.8f, 0.9f), // Skirmish retreat
             cavalry = new TroopBehavior(0f, false, false, false, 1f, 1f),       // Wait for counter
-            skirmisher = new TroopBehavior(0.8f, false, false, true, 1f, 1f),   // Harass pursuers
+            skirmisher = new TroopBehavior(0.8f, false, false, false, 1f, 1f),   // Harass pursuers
             description = "Feint retreat to draw enemy in"
         }},
 
@@ -443,6 +443,7 @@ namespace ArmySystem
             // Apply defensive modifiers
             foreach (var troop in troops)
             {
+                troop.retreatTurnsRemaining = 0;
                 troop.currentDamageModifier = behavior.damageModifier;
                 troop.currentAttackModifier = behavior.attackModifier;
                 troop.isDefending = behavior.isDefending;

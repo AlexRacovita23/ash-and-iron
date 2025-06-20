@@ -165,7 +165,7 @@ namespace ArmySystem
                 totalFoodNeeded += troop.GetBaseFoodRequirement() * supplyMultiplier;
             }
 
-            Debug.Log($"Army {armyName}: Need {totalFoodNeeded:F1} food for {currentSupplyLevel} supply level. Have {totalFood:F1} food.");
+            //Debug.Log($"Army {armyName}: Need {totalFoodNeeded:F1} food for {currentSupplyLevel} supply level. Have {totalFood:F1} food.");
 
             if (totalFood >= totalFoodNeeded)
             {
@@ -238,7 +238,7 @@ namespace ArmySystem
             if (movementState != newState)
             {
                 movementState = newState;
-                Debug.Log($"Army {armyName} movement state changed to: {movementState}");
+                //Debug.Log($"Army {armyName} movement state changed to: {movementState}");
                 // Trigger event to notify UI immediately
                 OnMovementStateChanged?.Invoke(this);
             }
@@ -372,6 +372,7 @@ namespace ArmySystem
         public void OnHourUpdate(DateTime newTime)
         {
             // Process hourly fatigue updates
+            //Debug.Log($"Hourly update for {armyName} - Movement state: {movementState}");
             ProcessHourlyFatigueUpdate();
             ProcessHourlyMoraleUpdate();
         }
@@ -398,7 +399,7 @@ namespace ArmySystem
                 unit.ProcessDailyUpdate(this);
             }
 
-            Debug.Log($"Army {armyName}: Daily update processed at {newTime:yyyy-MM-dd}");
+            //Debug.Log($"Army {armyName}: Daily update processed at {newTime:yyyy-MM-dd}");
         }
 
         public void OnPause() { }
@@ -599,7 +600,7 @@ namespace ArmySystem
         public bool hasHorse = false;
         public int requiredHorses = 0; // Number of horses this troop type requires
         private float horseMovementBonus = 0.5f; // 50% speed boost for non-cavalry with horses
-        private float horseFatigueReduction = 0.3f; // 30% less fatigue when mounted
+        public float horseFatigueReduction = 0.3f; // 30% less fatigue when mounted
 
         // Health System
         public float health = 100f;
@@ -637,12 +638,13 @@ namespace ArmySystem
         private const int MAX_DESERTION_SAVES = 3;
         private const float BASE_DESERTION_CHANCE = 0.15f;
 
-        // Other stats
+        // Fatigue mechanics
         public float fatigue = 0f;
         public float maxFatigue = 100f;
         public float fatigueModifier = 1f;
         public float fatigueRegen = 5f;
 
+        // Hunger mechanics
         public float hunger = 0f;
         public float maxHunger = 100f;
         public bool isStarving = false;
@@ -906,9 +908,9 @@ namespace ArmySystem
             float supplyHealthRegen = parentArmy.GetSupplyMultiplier();
             float healthDamage = 0f;
             float healthLoss = 0, healthGain = 0;
+
             if (isWounded)
             {
-                // Apply wound severity to health damage
                 if (woundSeverity >= grievousWound)
                 {
                     healthDamage = 10f; // Grievous wounds cause significant damage
@@ -933,9 +935,10 @@ namespace ArmySystem
                 healthGain = dailyHealthRegen * parentArmy.armyMedicModifier * parentArmy.armyCampQuality * supplyHealthRegen;
                 healthLoss = healthDamage * diseaseModifier;
             }
+
             if(personalTrait == "Stalwart")
             {
-                healthLoss *= 0.8f; // Stalwart trait reduces health loss from wounds
+                healthLoss *= 0.8f; // The stalwart trait reduces health loss from wounds
             }
 
             health += healthGain - healthLoss;
@@ -946,6 +949,7 @@ namespace ArmySystem
             {
                 isWounded = false;
                 woundSeverity = 0f;
+                deathSavesFailures = 0;
             }
 
             // Death saves if health is critical
@@ -1011,7 +1015,7 @@ namespace ArmySystem
             float totalModifier = moraleFoodModifier + moraleCampModifier +
                                 moraleHealthModifier + moraleFatigueModifier + moraleBattleModifier;
 
-            morale = baseMorale + totalModifier; // Ensure base morale is always added
+            morale = baseMorale + totalModifier; 
             morale = Mathf.Clamp(morale, 10f, maxMorale);
 
             // Desertion checks if morale is critical
@@ -1029,12 +1033,11 @@ namespace ArmySystem
             // Trait modifiers
             if (personalTrait == "Brave") desertionChance *= 0.5f;
             if (personalTrait == "Nervous") desertionChance *= 1.5f;
-            if (rank >= 3) desertionChance *= 0.7f; // Veterans less likely to desert
+            if (rank >= 3) desertionChance *= 0.7f; // Veterans are less likely to desert
 
             if (UnityEngine.Random.value < desertionChance)
             {
                 status = TroopStatus.Deserted;
-                Debug.Log($"{troopName} deserted after {battlesParticipated} battles.");
             }
             else
             {
@@ -1042,7 +1045,6 @@ namespace ArmySystem
                 if (desertionSavesFailures >= MAX_DESERTION_SAVES)
                 {
                     status = TroopStatus.Deserted;
-                    Debug.Log($"{troopName} fled after failing too many morale checks.");
                 }
             }
         }
