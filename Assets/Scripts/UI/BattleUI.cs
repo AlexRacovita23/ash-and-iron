@@ -121,18 +121,8 @@ public class BattleUI : MonoBehaviour
         //bool canSelectTactic = (isPlayerInitiator && !playerBattleArmy.hasSelectedTactic) ||
         //                     (!isPlayerInitiator && enemyBattleArmy.hasSelectedTactic && !playerBattleArmy.hasSelectedTactic);
 
-        bool canSelectTactic = false;
 
-        if (isPlayerInitiator)
-        {
-            // Player initiated: player goes first, then enemy
-            canSelectTactic = !playerBattleArmy.hasSelectedTactic;
-        }
-        else
-        {
-            // Enemy initiated: enemy goes first, then player
-            canSelectTactic = enemyBattleArmy.hasSelectedTactic && !playerBattleArmy.hasSelectedTactic;
-        }
+        bool canSelectTactic = CanPlayerSelectTactic();
 
         if (canSelectTactic)
         {
@@ -145,6 +135,35 @@ public class BattleUI : MonoBehaviour
 
         UpdateBattleLog();
         UpdateTacticHistory();
+    }
+
+    private bool CanPlayerSelectTactic()
+    {
+        // Player already selected - can't select again
+        if (playerBattleArmy.hasSelectedTactic)
+            return false;
+
+        if (isPlayerInitiator)
+        {
+            // Player initiated: player goes first, so they can select immediately
+            return true;
+        }
+        else
+        {
+            // Enemy initiated: enemy goes first, player goes second
+            // Player can only select after enemy has selected
+            return enemyBattleArmy.hasSelectedTactic;
+        }
+    }
+
+    public void SelectAITacticForNextPhase()
+    {
+        // Only select if it's the enemy's turn to go first and they haven't selected yet
+        if (!isPlayerInitiator && !enemyBattleArmy.hasSelectedTactic)
+        {
+            Debug.Log("Auto-selecting AI tactic for next phase (enemy goes first)");
+            SelectAITactic();
+        }
     }
 
     void UpdateArmySummary(BattleArmy army, TextMeshProUGUI summaryText)
@@ -609,13 +628,12 @@ public class BattleUI : MonoBehaviour
         // Add selected tactic to history display immediately
         UpdateTacticHistory();
 
-        UpdateBattleDisplay();
-
         // If enemy hasn't selected yet, have AI select
         if (isPlayerInitiator && !enemyBattleArmy.hasSelectedTactic)
         {
             SelectAITactic();
         }
+        UpdateBattleDisplay();
     }
 
     void SelectAITactic()

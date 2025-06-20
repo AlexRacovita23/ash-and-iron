@@ -382,6 +382,23 @@ namespace ArmySystem
             defender.hasSelectedTactic = false;
             initiator.currentTactic = BattleTactic.Hold; // Reset to default
             defender.currentTactic = BattleTactic.Hold; // Reset to default
+
+            var playerArmy = ArmyManager.Instance.GetPlayerArmy();
+            bool playerIsInitiator = (initiator.originalArmy == playerArmy);
+
+            if (!playerIsInitiator)
+            {
+                // Enemy initiated the battle, so enemy (initiator) should select first for next phase
+                if (BattleManager.Instance != null)
+                {
+                    // Get the BattleUI to trigger AI selection
+                    var battleUI = BattleManager.Instance.battleUI;
+                    if (battleUI != null)
+                    {
+                        battleUI.SelectAITacticForNextPhase();
+                    }
+                }
+            }
         }
 
         private void ExecuteTacticExchange()
